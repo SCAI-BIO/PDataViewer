@@ -74,6 +74,7 @@ jobs:
         run: |
           uv run --locked pytest \
           --cov \
+          --cov-fail-under=99 \
           --cov-report=term-missing \
           --cov-report=xml:coverage.xml \
           --junitxml=junit.xml \
