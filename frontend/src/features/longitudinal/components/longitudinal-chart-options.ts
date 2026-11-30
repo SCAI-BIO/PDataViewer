@@ -9,6 +9,7 @@ import type {
 } from "echarts/components";
 
 import { formatNumber } from "@/lib/formatters";
+import { escapeHtml } from "@/lib/html";
 import type { RetentionSeries } from "../utils/retention";
 
 export type LongitudinalChartOption = ComposeOption<
@@ -34,15 +35,6 @@ const DEFAULT_COLORS = [
 const SYMBOLS = ["circle", "rect", "diamond", "triangle", "roundRect"] as const;
 
 const LINE_STYLES = ["solid", "dashed", "dotted"] as const;
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 interface TooltipPoint {
   seriesIndex: number;
