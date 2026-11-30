@@ -6,12 +6,12 @@ coverage:
       default:
         informational: true
 
-    backend:
-      target: 99%
-      threshold: 0%
-      flags:
-        - backend
-      informational: true
+      backend:
+        target: 99%
+        threshold: 0%
+        flags:
+          - backend
+        informational: true
 
     patch:
       default:
@@ -23,14 +23,3 @@ coverage:
         flags:
           - backend
         informational: true
-
-flags:
-  backend:
-    paths:
-      - backend/src/pdataviewer/
-    carryforward: true
-
-comment:
-  layout: "diff, flags, files"
-  behavior: default
-  require_changes: false
