@@ -7,6 +7,7 @@
 </picture>
 
 [![Backend checks](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/backend-checks.yml/badge.svg?branch=main)](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/backend-checks.yml)
+[![Backend coverage](https://codecov.io/gh/SCAI-BIO/PDataViewer/branch/main/graph/badge.svg?flag=backend)](https://codecov.io/gh/SCAI-BIO/PDataViewer)
 [![Frontend checks](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/frontend-checks.yml/badge.svg?branch=main)](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/frontend-checks.yml)
 [![Version](https://img.shields.io/github/v/release/SCAI-BIO/PDataViewer)](https://github.com/SCAI-BIO/PDataViewer/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
