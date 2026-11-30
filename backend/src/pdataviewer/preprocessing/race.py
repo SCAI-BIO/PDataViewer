@@ -44,14 +44,13 @@ def load_race_mappings(cdm_directory: Path) -> dict[str, dict[str, str]]:
     for cohort in RACE_COHORTS:
         cohort_mappings: dict[str, str] = {}
         for category in RACE_CATEGORIES:
-
-            if len(set(cohort_mappings.values())) != len(cohort_mappings):
-                raise ValueError(f"Duplicate source race columns mapped for {cohort}")
-
             source_column = first_mapping_term(indexed.at[f"{RACE_FEATURE_PREFIX}{category}", cohort])
 
             if source_column is None:
                 raise ValueError(f"Missing CDM race mappings for {cohort}: {category}")
+
+            if source_column in cohort_mappings.values():
+                raise ValueError(f"Duplicate source race columns mapped for {cohort}")
 
             cohort_mappings[category] = source_column
         mappings[cohort] = cohort_mappings
