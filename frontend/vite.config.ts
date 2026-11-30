@@ -1,9 +1,8 @@
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import tailwindcss from "@tailwindcss/vite";
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
@@ -25,5 +24,24 @@ export default defineConfig({
   devtools: {
     apply: "serve",
     embeddedVisibility: "passive",
+  },
+  test: {
+    environment: "node",
+    globals: false,
+    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    env: {
+      VITE_API_URL: "http://pdataviewer.example.test/api",
+    },
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "./coverage",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.{test,spec}.{ts,tsx}",
+        "src/**/*.d.ts",
+        "src/test/**",
+      ],
+      reporter: ["text", "html", "lcov", "json-summary"],
+    },
   },
 });

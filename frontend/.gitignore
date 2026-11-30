@@ -23,4 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
+# Test and coverage reports
+coverage/
+junit.xml
+
 .env.production
