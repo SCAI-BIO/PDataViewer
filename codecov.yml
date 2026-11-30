@@ -23,3 +23,14 @@ coverage:
         flags:
           - backend
         informational: true
+
+flags:
+  backend:
+    paths:
+      - backend/src/pdataviewer/
+    carryforward: true
+
+comment:
+  layout: "diff, flags, files"
+  behavior: default
+  require_changes: false
