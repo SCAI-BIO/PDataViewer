@@ -1,0 +1,198 @@
+from io import BytesIO
+from typing import cast
+from unittest.mock import AsyncMock, MagicMock, call, create_autospec
+from zipfile import ZipFile
+
+import pytest
+
+from pdataviewer.api.schemas import UploadType
+from pdataviewer.api.services.imports import ImportService, ImportValidationError, PreparedImport, prepare_import
+from pdataviewer.database.repositories.biomarkers import BiomarkerRepository
+from pdataviewer.database.repositories.cohort_race import CohortRaceRepository
+from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.database.repositories.concepts import ConceptRepository
+from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
+
+CSV_CONTENTS = b"cohort,value\nStudy A,10\n"
+
+
+def make_zip(files: dict[str, bytes]) -> bytes:
+    buffer = BytesIO()
+
+    with ZipFile(buffer, "w") as archive:
+        for filename, contents in files.items():
+            archive.writestr(filename, contents)
+
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def repositories() -> dict[UploadType, MagicMock]:
+    return {
+        UploadType.METADATA: create_autospec(CohortRepository, instance=True, spec_set=True),
+        UploadType.CDM: create_autospec(ConceptRepository, instance=True, spec_set=True),
+        UploadType.LONGITUDINAL: create_autospec(LongitudinalRepository, instance=True, spec_set=True),
+        UploadType.BIOMARKERS: create_autospec(BiomarkerRepository, instance=True, spec_set=True),
+        UploadType.RACE: create_autospec(CohortRaceRepository, instance=True, spec_set=True),
+    }
+
+
+@pytest.fixture
+def service(repositories: dict[UploadType, MagicMock]) -> ImportService:
+    return ImportService(
+        cohort_repository=cast(CohortRepository, repositories[UploadType.METADATA]),
+        concept_repository=cast(ConceptRepository, repositories[UploadType.CDM]),
+        longitudinal_repository=cast(LongitudinalRepository, repositories[UploadType.LONGITUDINAL]),
+        biomarker_repository=cast(BiomarkerRepository, repositories[UploadType.BIOMARKERS]),
+        cohort_race_repository=cast(CohortRaceRepository, repositories[UploadType.RACE]),
+    )
+
+
+@pytest.fixture
+def import_methods(repositories: dict[UploadType, MagicMock]) -> dict[UploadType, AsyncMock]:
+    return {
+        UploadType.METADATA: repositories[UploadType.METADATA].import_metadata,
+        UploadType.CDM: repositories[UploadType.CDM].import_cdm,
+        UploadType.LONGITUDINAL: repositories[UploadType.LONGITUDINAL].import_measurements,
+        UploadType.BIOMARKERS: repositories[UploadType.BIOMARKERS].import_measurements,
+        UploadType.RACE: repositories[UploadType.RACE].import_counts,
+    }
+
+
+def test_prepare_import_accepts_csv_and_normalizes_filename():
+    result = prepare_import(filename=" Age.CSV ", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+    assert result == PreparedImport(filename="Age.CSV", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+
+def test_prepare_import_accepts_valid_zip():
+    contents = make_zip({"Age.csv": CSV_CONTENTS})
+    result = prepare_import(filename="measurements.ZIP", contents=contents, upload_type=UploadType.BIOMARKERS)
+
+    assert result == PreparedImport(filename="measurements.ZIP", contents=contents, upload_type=UploadType.BIOMARKERS)
+
+
+@pytest.mark.parametrize("filename", ["", " "])
+def test_prepare_import_rejects_missing_filename(filename):
+    with pytest.raises(ImportValidationError, match="No filename"):
+        prepare_import(filename=filename, contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+
+def test_prepare_import_rejects_empty_contents():
+    with pytest.raises(ImportValidationError, match="uploaded file is empty"):
+        prepare_import(filename="Age.csv", contents=b"", upload_type=UploadType.BIOMARKERS)
+
+
+@pytest.mark.parametrize("filename", ["Age.xlsx", "README"])
+def test_prepare_import_rejects_unsupported_file_types(filename):
+    with pytest.raises(ImportValidationError, match="Invalid file type"):
+        prepare_import(filename=filename, contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+
+def test_prepare_import_rejects_invalid_zip():
+    with pytest.raises(ImportValidationError, match="not a valid ZIP archive"):
+        prepare_import(filename="measurements.zip", contents=b"not a zip archive", upload_type=UploadType.BIOMARKERS)
+
+
+@pytest.mark.parametrize(
+    ("upload_type", "expected_call"),
+    [
+        (UploadType.METADATA, call(CSV_CONTENTS)),
+        (UploadType.CDM, call(CSV_CONTENTS, modality="Age")),
+        (UploadType.LONGITUDINAL, call(CSV_CONTENTS, "Age")),
+        (UploadType.BIOMARKERS, call(CSV_CONTENTS, "Age")),
+        (UploadType.RACE, call(CSV_CONTENTS)),
+    ],
+)
+async def test_process_csv_delegates_to_correct_repository(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock], upload_type: UploadType, expected_call
+):
+    prepared = prepare_import(filename="Age.csv", contents=CSV_CONTENTS, upload_type=upload_type)
+    await service.process(prepared)
+
+    for repository_type, method in import_methods.items():
+        if repository_type == upload_type:
+            assert method.await_args_list == [expected_call]
+            assert method.call_count == 1
+        else:
+            method.assert_not_called()
+
+
+async def test_process_zip_imports_csv_members_in_sorted_order(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock]
+):
+    contents = make_zip(
+        {
+            "z.csv": b"z",
+            "B.csv": b"b",
+            "a.CSV": b"a",
+            "nested/MoCA.csv": b"moca",
+            "README.md": b"documentation",
+            "directory.csv/": b"",
+        }
+    )
+
+    prepared = prepare_import(filename="measurements.zip", contents=contents, upload_type=UploadType.BIOMARKERS)
+    await service.process(prepared)
+    method = import_methods[UploadType.BIOMARKERS]
+
+    assert method.await_args_list == [call(b"a", "a"), call(b"b", "B"), call(b"moca", "MoCA"), call(b"z", "z")]
+    assert method.call_count == 4
+
+    for upload_type, other_method in import_methods.items():
+        if upload_type != UploadType.BIOMARKERS:
+            other_method.assert_not_called()
+
+
+@pytest.mark.parametrize("files", [{}, {"README.md": b"documentation", "directory.csv/": b""}])
+async def test_process_zip_rejects_archives_without_csv_files(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock], files: dict[str, bytes]
+):
+    prepared = prepare_import(filename="measurements.zip", contents=make_zip(files), upload_type=UploadType.BIOMARKERS)
+
+    with pytest.raises(ImportValidationError, match="contains no CSV files"):
+        await service.process(prepared)
+
+    for method in import_methods.values():
+        method.assert_not_called()
+
+
+async def test_process_zip_rejects_invalid_archive(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+    prepared = PreparedImport(filename="measurements.zip", contents=b"invalid archive", upload_type=UploadType.BIOMARKERS)
+
+    with pytest.raises(ImportValidationError, match="not a valid ZIP archive"):
+        await service.process(prepared)
+
+    for method in import_methods.values():
+        method.assert_not_called()
+
+
+async def test_process_rejects_unsupported_file_type(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+    prepared = PreparedImport(filename="Age.xlsx", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+    with pytest.raises(ImportValidationError, match="Unsupported file type"):
+        await service.process(prepared)
+
+    for method in import_methods.values():
+        method.assert_not_called()
+
+
+async def test_process_rejects_unsupported_upload_type(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+    prepared = PreparedImport(filename="Age.csv", contents=CSV_CONTENTS, upload_type=cast(UploadType, "unsupported"))
+
+    with pytest.raises(ValueError, match="Unsupported upload type"):
+        await service.process(prepared)
+
+    for method in import_methods.values():
+        method.assert_not_called()
+
+
+async def test_process_propagates_repository_errors(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+    method = import_methods[UploadType.BIOMARKERS]
+    method.side_effect = ValueError("Invalid measurement")
+    prepared = prepare_import(filename="Age.csv", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
+
+    with pytest.raises(ValueError, match="Invalid measurement"):
+        await service.process(prepared)
+
+    method.assert_awaited_once_with(CSV_CONTENTS, "Age")

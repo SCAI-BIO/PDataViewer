@@ -15,7 +15,7 @@ router = APIRouter(prefix="/visualization", tags=["visualization"])
     response_model=ChordDiagramData,
 )
 async def get_chord_diagram(
-    modality: Annotated[str, Query(min_length=1, description="CDM modality used to filter mappings.")],
+    modality: Annotated[str, Query(min_length=1, pattern=r"\S", description="CDM modality used to filter mappings.")],
     repository: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
 ) -> ChordDiagramData:
     chord_data = await repository.get_chord_diagram(modality)
