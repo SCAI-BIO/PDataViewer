@@ -6,12 +6,12 @@ coverage:
       default:
         informational: true
 
-    backend:
-      target: 99%
-      threshold: 0%
-      flags:
-        - backend
-      informational: true
+      backend:
+        target: 99%
+        threshold: 0%
+        flags:
+          - backend
+        informational: true
 
     patch:
       default:
