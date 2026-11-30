@@ -1,27 +1,28 @@
-name: Backend linting
+name: Backend checks
 
 on:
   push:
     branches: [main]
     paths:
       - "backend/**"
-      - ".github/workflows/backend-linting.yml"
+      - ".github/workflows/backend-checks.yml"
   pull_request:
     branches: [main]
     paths:
       - "backend/**"
-      - ".github/workflows/backend-linting.yml"
+      - ".github/workflows/backend-checks.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-linting-${{ github.ref }}
+  group: backend-checks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -47,3 +48,9 @@ jobs:
           uv run ruff check . \
           --output-format=github \
           --statistics
+
+      - name: Run tests
+        run: |
+          uv run pytest \
+          --cov \
+          --cov-report=term-missing
