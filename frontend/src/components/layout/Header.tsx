@@ -150,10 +150,15 @@ export function Header() {
                     <DropdownMenuItem
                       key={path}
                       render={
-                        <NavLink
+                        <Link
                           to={path}
-                          end
-                          aria-current={isCurrent ? "page" : undefined}
+                          aria-current={
+                            pathname === path
+                              ? "page"
+                              : isCurrent
+                                ? "location"
+                                : undefined
+                          }
                         />
                       }
                       className={cn(
