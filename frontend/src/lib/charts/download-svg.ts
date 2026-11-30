@@ -1,7 +1,7 @@
 import type { EChartsType } from "echarts/core";
 
 export function downloadChartSvg(
-  chart: EChartsType | null,
+  chart: Pick<EChartsType, "isDisposed" | "getDataURL"> | null,
   title: string,
 ): void {
   if (!chart || chart.isDisposed()) return;
