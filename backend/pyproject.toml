@@ -90,7 +90,7 @@ addopts = [
 ]
 
 [tool.coverage.run]
-source = ["pdataviewer"]
+source = ["src/pdataviewer"]
 branch = true
 
 [tool.coverage.report]
