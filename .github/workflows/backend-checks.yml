@@ -20,9 +20,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+
+        env:
+          POSTGRES_USER: pdataviewer_test
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: pdataviewer_test
+
+        ports:
+          - "5433:5432"
+
+        options: >-
+          --health-cmd "pg_isready -U pdataviewer_test -d pdataviewer_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://pdataviewer_test:testpass@127.0.0.1:5433/pdataviewer_test
 
     defaults:
       run:
@@ -45,12 +66,36 @@ jobs:
 
       - name: Run Ruff
         run: |
-          uv run ruff check . \
+          uv run --locked ruff check . \
           --output-format=github \
           --statistics
 
-      - name: Run tests
+      - name: Run backend tests
         run: |
-          uv run pytest \
+          uv run --locked pytest \
           --cov \
-          --cov-report=term-missing
+          --cov-report=term-missing \
+          --cov-report=xml:coverage.xml \
+          --junitxml=junit.xml \
+          -o junit_family=legacy
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: backend/coverage.xml
+          flags: backend
+          name: backend-coverage
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Upload test results to Codecov
+        if: ${{ !cancelled() && hashFiles('backend/junit.xml') != '' }}
+        uses: codecov/test-results-action@v1.2.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: backend/junit.xml
+          flags: backend
+          name: backend-tests
+          disable_search: true
+          fail_ci_if_error: false
