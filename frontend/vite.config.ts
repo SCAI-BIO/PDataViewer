@@ -29,6 +29,12 @@ export default defineConfig({
     environment: "node",
     globals: false,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: ["./src/test/setup.ts"],
+    environmentOptions: {
+      jsdom: {
+        url: "http://pdataviewer.example.test/",
+      },
+    },
     env: {
       VITE_API_URL: "http://pdataviewer.example.test/api",
     },
