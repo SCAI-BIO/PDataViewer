@@ -45,8 +45,29 @@ describe("getRetentionPercentage", () => {
     { patientCount: NaN, totalPatientCount: 100 },
     { patientCount: Infinity, totalPatientCount: 100 },
     { patientCount: 20.5, totalPatientCount: 100 },
+    { patientCount: 50, totalPatientCount: NaN },
+    { patientCount: 50, totalPatientCount: Infinity },
+    { patientCount: 50, totalPatientCount: -Infinity },
+    { patientCount: 50, totalPatientCount: 100.5 },
+    {
+      patientCount: 50,
+      totalPatientCount: Number.MAX_SAFE_INTEGER + 1,
+    },
+    {
+      patientCount: Number.MAX_SAFE_INTEGER + 1,
+      totalPatientCount: Number.MAX_SAFE_INTEGER + 1,
+    },
   ])("rejects invalid counts: %j", (counts) => {
     expect(getRetentionPercentage(counts)).toBeNull();
+  });
+
+  it("accepts counts at the safe integer boundary", () => {
+    expect(
+      getRetentionPercentage({
+        patientCount: Number.MAX_SAFE_INTEGER,
+        totalPatientCount: Number.MAX_SAFE_INTEGER,
+      }),
+    ).toBe(100);
   });
 });
 
@@ -94,6 +115,47 @@ describe("toRetentionPoints", () => {
   it("handles empty input", () => {
     expect(toRetentionPoints([])).toEqual([]);
   });
+
+  it("preserves participant counts and fractional visit times", () => {
+    const points = toRetentionPoints([
+      sample({
+        months: 1.5,
+        patientCount: 75,
+        totalPatientCount: 100,
+      }),
+      sample({
+        months: 0,
+        patientCount: 200,
+        totalPatientCount: 200,
+      }),
+      sample({
+        months: 3.5,
+        patientCount: 120,
+        totalPatientCount: 100,
+      }),
+    ]);
+
+    expect(points).toEqual([
+      {
+        months: 0,
+        patientCount: 200,
+        totalPatientCount: 200,
+        retentionPercent: 100,
+      },
+      {
+        months: 1.5,
+        patientCount: 75,
+        totalPatientCount: 100,
+        retentionPercent: 75,
+      },
+      {
+        months: 3.5,
+        patientCount: 120,
+        totalPatientCount: 100,
+        retentionPercent: null,
+      },
+    ]);
+  });
 });
 
 describe("createRetentionSeries", () => {
@@ -105,6 +167,13 @@ describe("createRetentionSeries", () => {
 
     expect(series.name).toBe("Age");
     expect(series.points.map((point) => point.months)).toEqual([0, 6]);
+  });
+
+  it("creates an empty named series when no measurements exist", () => {
+    expect(createRetentionSeries("Age", [])).toEqual({
+      name: "Age",
+      points: [],
+    });
   });
 });
 
@@ -129,5 +198,91 @@ describe("groupRetentionByCohort", () => {
 
   it("returns no series for empty data", () => {
     expect(groupRetentionByCohort([])).toEqual([]);
+  });
+
+  it("excludes nonfinite visit times while preserving invalid counts", () => {
+    const data = [
+      sample({
+        cohort: "PPMI",
+        months: 12,
+        patientCount: 60,
+      }),
+      sample({
+        cohort: "PPMI",
+        months: NaN,
+      }),
+      sample({
+        cohort: "PPMI",
+        months: 0,
+        patientCount: 100,
+      }),
+      sample({
+        cohort: "PPMI",
+        months: 6,
+        patientCount: 120,
+      }),
+      sample({
+        cohort: "BIOFIND",
+        months: 0,
+        patientCount: 50,
+      }),
+      sample({
+        cohort: "BIOFIND",
+        months: Infinity,
+      }),
+      sample({
+        cohort: "Unknown study",
+        months: -Infinity,
+      }),
+    ];
+
+    const series = groupRetentionByCohort(data);
+
+    expect(series).toEqual([
+      {
+        name: "BIOFIND",
+        points: [
+          {
+            months: 0,
+            patientCount: 50,
+            totalPatientCount: 100,
+            retentionPercent: 50,
+          },
+        ],
+      },
+      {
+        name: "PPMI",
+        points: [
+          {
+            months: 0,
+            patientCount: 100,
+            totalPatientCount: 100,
+            retentionPercent: 100,
+          },
+          {
+            months: 6,
+            patientCount: 120,
+            totalPatientCount: 100,
+            retentionPercent: null,
+          },
+          {
+            months: 12,
+            patientCount: 60,
+            totalPatientCount: 100,
+            retentionPercent: 60,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("returns no series when all time coordinates are invalid", () => {
+    const data = [
+      sample({ cohort: "PPMI", months: NaN }),
+      sample({ cohort: "BIOFIND", months: Infinity }),
+      sample({ cohort: "PDBP", months: -Infinity }),
+    ];
+
+    expect(groupRetentionByCohort(data)).toEqual([]);
   });
 });
