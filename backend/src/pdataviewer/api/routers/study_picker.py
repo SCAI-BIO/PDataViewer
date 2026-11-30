@@ -39,5 +39,9 @@ async def get_ranked_cohorts(
     if any(not _is_selectable_variable(variable) for variable in variables):
         raise HTTPException(status_code=422, detail="Participant ID cannot be used for cohort ranking.")
 
-    ranking = await repository.rank_cohorts(variables)
+    try:
+        ranking = await repository.rank_cohorts(variables)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
     return [RankedCohort.model_validate(record) for record in ranking.to_dict(orient="records")]
