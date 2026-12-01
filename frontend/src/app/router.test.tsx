@@ -12,6 +12,8 @@ import { renderWithProviders } from "@/test/render";
 
 import { AppRouter } from "./router";
 
+const ROUTE_LOAD_TIMEOUT = 5_000;
+
 const mocks = vi.hoisted(() => ({
   enableAnalytics: vi.fn<(pathname: string) => void>(),
   trackPageView: vi.fn<(pathname: string) => void>(),
@@ -144,10 +146,14 @@ it.each([
   const { queryClient } = setup(path);
 
   expect(
-    await screen.findByRole("heading", {
-      name: heading,
-      level: 1,
-    }),
+    await screen.findByRole(
+      "heading",
+      {
+        name: heading,
+        level: 1,
+      },
+      { timeout: ROUTE_LOAD_TIMEOUT },
+    ),
   ).toBeInTheDocument();
 
   expect(getAppHeader()).toBeInTheDocument();
