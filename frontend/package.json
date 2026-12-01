@@ -33,7 +33,7 @@
     "d3-chord": "^3.0.2",
     "d3-shape": "^3.2.1",
     "echarts": "^6.1.0",
-    "lucide-react": "^1.82.0",
+    "lucide-react": "^1.83.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3"
