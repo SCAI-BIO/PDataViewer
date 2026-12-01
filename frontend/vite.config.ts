@@ -46,6 +46,7 @@ export default defineConfig({
         "src/**/*.{test,spec}.{ts,tsx}",
         "src/**/*.d.ts",
         "src/test/**",
+        "src/components/ui/**",
       ],
       reporter: ["text", "html", "lcov", "json-summary"],
     },
