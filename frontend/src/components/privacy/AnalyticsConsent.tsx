@@ -9,6 +9,7 @@ import {
   enableAnalytics,
   parseStoredConsent,
   readAnalyticsConsent,
+  reloadAfterAnalyticsWithdrawal,
   saveAnalyticsConsent,
   trackPageView,
   type AnalyticsConsent,
@@ -52,7 +53,7 @@ export function AnalyticsConsentProvider({
     if (withdrawing) {
       // Reload to ensure Google's previously loaded script
       // is no longer active in this browser tab.
-      window.location.reload();
+      reloadAfterAnalyticsWithdrawal();
     }
   }
 
@@ -70,7 +71,7 @@ export function AnalyticsConsentProvider({
 
       if (consent === "granted" && next !== "granted") {
         disableAnalytics();
-        window.location.reload();
+        reloadAfterAnalyticsWithdrawal();
         return;
       }
 

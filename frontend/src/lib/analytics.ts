@@ -203,3 +203,11 @@ export function disableAnalytics(): void {
 
   deleteAnalyticsCookies();
 }
+
+/**
+ * Reload the application after analytics consent is withdrawn
+ * to unload the previously initialized tracking script.
+ */
+export function reloadAfterAnalyticsWithdrawal(): void {
+  window.location.reload();
+}
