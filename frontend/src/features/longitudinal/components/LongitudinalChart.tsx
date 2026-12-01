@@ -116,18 +116,13 @@ export function LongitudinalChart({
   });
 
   function toggleSeries(name: string) {
-    setMobileSelection((current) => {
-      const base = (current ?? defaultNames).filter((item) =>
-        availableNames.has(item),
-      );
+    const next = selectedNames.includes(name)
+      ? selectedNames.filter((item) => item !== name)
+      : [...selectedNames, name];
 
-      if (base.includes(name)) {
-        // Always keep at least one series visible.
-        return base.length > 1 ? base.filter((item) => item !== name) : base;
-      }
+    if (next.length === 0) return;
 
-      return [...base, name];
-    });
+    setMobileSelection(next);
   }
 
   return (
