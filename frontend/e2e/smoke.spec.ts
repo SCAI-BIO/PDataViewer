@@ -1,27 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("loads the production application and displays the contact page", async ({
   page,
-  context,
-  baseURL,
+  network,
 }) => {
-  const origin = new URL(baseURL ?? "http://127.0.0.1:4173").origin;
-
-  await context.route("**/*", async (route) => {
-    const url = new URL(route.request().url());
-
-    if (
-      url.origin !== origin ||
-      url.pathname === "/api" ||
-      url.pathname.startsWith("/api/")
-    ) {
-      await route.abort();
-      return;
-    }
-
-    await route.continue();
-  });
-
   await page.goto("/#/contact-us");
 
   await expect(
@@ -56,4 +38,46 @@ test("loads the production application and displays the contact page", async ({
       name: "PDataViewer team",
     }),
   ).toBeVisible();
+
+  expect(network.apiRequests).toEqual([]);
+  expect(network.blockedExternalRequests).toEqual([]);
+});
+
+test("loads homepage statistics through the shared API handlers", async ({
+  page,
+  network,
+}) => {
+  await page.goto("/#/");
+
+  await page
+    .getByRole("button", {
+      name: "Reject optional analytics",
+    })
+    .click();
+
+  const statistics = page.getByRole("region", {
+    name: "PDataViewer at a glance",
+  });
+
+  await expect(statistics).toHaveAttribute("aria-busy", "false");
+
+  await expect(statistics.getByRole("definition")).toHaveText([
+    "2",
+    "150",
+    "2",
+    "2",
+  ]);
+
+  await expect(statistics.getByText("Loading statistics...")).toBeHidden();
+
+  expect(network.apiRequests).toEqual(
+    expect.arrayContaining([
+      "GET /api/cohorts/",
+      "GET /api/cohorts/metadata",
+      "GET /api/cdm/variables",
+      "GET /api/cdm/modalities",
+    ]),
+  );
+
+  expect(network.blockedExternalRequests).toEqual([]);
 });
