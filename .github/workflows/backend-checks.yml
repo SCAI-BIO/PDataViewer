@@ -92,9 +92,10 @@ jobs:
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && hashFiles('backend/junit.xml') != '' }}
-        uses: codecov/test-results-action@v1.2.1
+        uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          report_type: test_results
           files: backend/junit.xml
           flags: backend
           name: backend-tests

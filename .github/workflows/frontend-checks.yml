@@ -22,7 +22,10 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+
+    env:
+      CI: "true"
 
     defaults:
       run:
@@ -42,8 +45,67 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run frontend checks
-        run: npm run check
-        env:
-          CI: "true"
-          VITE_API_URL: /api
+      - name: Run Oxlint
+        run: npm run lint:ci
+
+      - name: Run Vitest tests
+        run: |
+          npm run test:coverage -- \
+            --reporter=default \
+            --reporter=github-actions \
+            --reporter=junit \
+            --outputFile.junit=junit.xml
+
+      - name: Normalize coverage paths
+        run: sed -i 's|^SF:src/|SF:frontend/src/|' coverage/lcov.info
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: frontend/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Upload Vitest results to Codecov
+        if: ${{ !cancelled() && hashFiles('frontend/junit.xml') != '' }}
+        uses: codecov/codecov-action@v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          report_type: test_results
+          files: frontend/junit.xml
+          flags: frontend
+          name: frontend-tests
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Upload Playwright results to Codecov
+        if: ${{ !cancelled() && hashFiles('frontend/test-results/junit.xml') != '' }}
+        uses: codecov/codecov-action@v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          report_type: test_results
+          files: frontend/test-results/junit.xml
+          flags: frontend-e2e
+          name: frontend-e2e-tests
+          disable_search: true
+          fail_ci_if_error: false

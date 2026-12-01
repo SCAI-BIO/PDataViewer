@@ -84,7 +84,14 @@ export function AppRouter() {
             }
           />
 
-          <Route path="contact-us" element={<ContactUsPage />} />
+          <Route
+            path="contact-us"
+            element={
+              <Suspense fallback={<RouteLoading />}>
+                <ContactUsPage />
+              </Suspense>
+            }
+          />
 
           <Route
             path="longitudinal"

@@ -23,4 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 
+# Test and coverage reports
+coverage/
+junit.xml
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+
 .env.production

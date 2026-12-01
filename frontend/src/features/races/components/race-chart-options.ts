@@ -32,7 +32,7 @@ const EXTRA_COLORS = [
 ] as const;
 
 export function getRaceColor(name: string): string {
-  if (COLORS[name]) return COLORS[name];
+  if (Object.hasOwn(COLORS, name)) return COLORS[name];
   let hash = 0;
   for (const character of name)
     hash = (hash * 31 + character.codePointAt(0)!) >>> 0;

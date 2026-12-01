@@ -13,6 +13,13 @@ coverage:
           - backend
         informational: true
 
+      frontend:
+        target: 95%
+        threshold: 0%
+        flags:
+          - frontend
+        informational: true
+
     patch:
       default:
         informational: true
@@ -24,10 +31,22 @@ coverage:
           - backend
         informational: true
 
+      frontend:
+        target: 95%
+        threshold: 0%
+        flags:
+          - frontend
+        informational: true
+
 flags:
   backend:
     paths:
       - backend/src/pdataviewer/
+    carryforward: true
+
+  frontend:
+    paths:
+      - frontend/src/
     carryforward: true
 
 comment:

@@ -239,4 +239,258 @@ describe("prepareChordData", () => {
     expect(nodes[1]?.name).toBe("A");
     expect(links[0]?.source).toBe("B");
   });
+
+  it("rejects nodes with empty names or cohort identifiers", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "", group: "PPMI" },
+        { name: "   ", group: "BioFIND" },
+        { name: "Age", group: "" },
+        { name: "Score", group: "   " },
+        { name: "Age", group: "PPMI" },
+      ],
+      links: [],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toEqual([
+      {
+        nodes: [
+          {
+            id: JSON.stringify(["PPMI", "Age"]),
+            name: "Age",
+            group: "PPMI",
+          },
+        ],
+        links: [],
+      },
+    ]);
+
+    expect(result.diagnostics).toEqual({
+      unresolvedLinks: 0,
+      duplicateLinks: 0,
+      duplicateNodes: 0,
+      invalidNodes: 4,
+      unlinkedNodes: 1,
+      oversizedComponents: 0,
+    });
+  });
+
+  it("normalizes whitespace before deduplicating nodes and links", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: " Age ", group: " PPMI " },
+        { name: "Age", group: "PPMI" },
+        { name: " Enrollment age ", group: " BioFIND " },
+      ],
+      links: [
+        { source: " Age ", target: " Enrollment age " },
+        { source: "Enrollment age", target: "Age" },
+      ],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toEqual([
+      {
+        nodes: [
+          {
+            id: JSON.stringify(["BioFIND", "Enrollment age"]),
+            name: "Enrollment age",
+            group: "BioFIND",
+          },
+          {
+            id: JSON.stringify(["PPMI", "Age"]),
+            name: "Age",
+            group: "PPMI",
+          },
+        ],
+        links: [
+          {
+            sourceId: JSON.stringify(["BioFIND", "Enrollment age"]),
+            targetId: JSON.stringify(["PPMI", "Age"]),
+          },
+        ],
+      },
+    ]);
+
+    expect(result.diagnostics).toEqual({
+      unresolvedLinks: 0,
+      duplicateLinks: 1,
+      duplicateNodes: 1,
+      invalidNodes: 0,
+      unlinkedNodes: 0,
+      oversizedComponents: 0,
+    });
+  });
+
+  it("reports links with blank or missing endpoints", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "Age", group: "PPMI" },
+        { name: "Enrollment age", group: "BioFIND" },
+      ],
+      links: [
+        { source: "", target: "Enrollment age" },
+        { source: "Age", target: "   " },
+        { source: "", target: "" },
+        { source: "Unknown source", target: "Enrollment age" },
+        { source: "Age", target: "Unknown target" },
+        { source: "Age", target: "Enrollment age" },
+      ],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks[0]?.nodes).toHaveLength(2);
+    expect(result.chunks[0]?.links).toEqual([
+      {
+        sourceId: JSON.stringify(["BioFIND", "Enrollment age"]),
+        targetId: JSON.stringify(["PPMI", "Age"]),
+      },
+    ]);
+
+    expect(result.diagnostics.unresolvedLinks).toBe(5);
+    expect(result.diagnostics.unlinkedNodes).toBe(0);
+  });
+
+  it("deduplicates resolved edges between identically named variables", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "Age", group: "PPMI" },
+        { name: "Age", group: "BioFIND" },
+      ],
+      links: [{ source: "Age", target: "Age" }],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks[0]?.nodes).toHaveLength(2);
+
+    expect(result.chunks[0]?.links).toEqual([
+      {
+        sourceId: JSON.stringify(["BioFIND", "Age"]),
+        targetId: JSON.stringify(["PPMI", "Age"]),
+      },
+    ]);
+
+    expect(result.diagnostics.unresolvedLinks).toBe(0);
+    expect(result.diagnostics.duplicateLinks).toBe(0);
+    expect(result.diagnostics.unlinkedNodes).toBe(0);
+  });
+
+  it("traverses cyclic graphs without duplicating nodes or edges", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "A1", group: "A" },
+        { name: "B1", group: "B" },
+        { name: "C1", group: "C" },
+      ],
+      links: [
+        { source: "A1", target: "B1" },
+        { source: "B1", target: "C1" },
+        { source: "C1", target: "A1" },
+      ],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toHaveLength(1);
+
+    expect(result.chunks[0]?.nodes.map((node) => node.id)).toEqual([
+      JSON.stringify(["A", "A1"]),
+      JSON.stringify(["B", "B1"]),
+      JSON.stringify(["C", "C1"]),
+    ]);
+
+    expect(result.chunks[0]?.links).toEqual([
+      {
+        sourceId: JSON.stringify(["A", "A1"]),
+        targetId: JSON.stringify(["B", "B1"]),
+      },
+      {
+        sourceId: JSON.stringify(["B", "B1"]),
+        targetId: JSON.stringify(["C", "C1"]),
+      },
+      {
+        sourceId: JSON.stringify(["A", "A1"]),
+        targetId: JSON.stringify(["C", "C1"]),
+      },
+    ]);
+
+    expect(result.diagnostics).toEqual({
+      unresolvedLinks: 0,
+      duplicateLinks: 0,
+      duplicateNodes: 0,
+      invalidNodes: 0,
+      unlinkedNodes: 0,
+      oversizedComponents: 0,
+    });
+  });
+
+  it("packs independent components up to the exact page capacity", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "A1", group: "A" },
+        { name: "B1", group: "B" },
+        { name: "A2", group: "A" },
+        { name: "B2", group: "B" },
+        { name: "Isolated", group: "C" },
+      ],
+      links: [
+        { source: "A1", target: "B1" },
+        { source: "A2", target: "B2" },
+      ],
+    };
+
+    const result = prepareChordData(data, 4);
+
+    expect(result.chunks).toHaveLength(2);
+
+    expect(result.chunks.map((chunk) => chunk.nodes.length)).toEqual([4, 1]);
+
+    expect(result.chunks.map((chunk) => chunk.links.length)).toEqual([2, 0]);
+
+    expect(result.chunks[1]?.nodes.map((node) => node.name)).toEqual([
+      "Isolated",
+    ]);
+
+    for (const chunk of result.chunks) {
+      const nodeIds = new Set(chunk.nodes.map((node) => node.id));
+
+      for (const link of chunk.links) {
+        expect(nodeIds.has(link.sourceId)).toBe(true);
+        expect(nodeIds.has(link.targetId)).toBe(true);
+      }
+    }
+
+    expect(result.diagnostics.oversizedComponents).toBe(0);
+    expect(result.diagnostics.unlinkedNodes).toBe(1);
+  });
+
+  it("returns no chunks when all nodes are invalid", () => {
+    const data: ChordDiagramData = {
+      nodes: [
+        { name: "", group: "PPMI" },
+        { name: "Age", group: "" },
+      ],
+      links: [{ source: "Age", target: "Score" }],
+    };
+
+    const result = prepareChordData(data);
+
+    expect(result.chunks).toEqual([]);
+
+    expect(result.diagnostics).toEqual({
+      unresolvedLinks: 1,
+      duplicateLinks: 0,
+      duplicateNodes: 0,
+      invalidNodes: 2,
+      unlinkedNodes: 0,
+      oversizedComponents: 0,
+    });
+  });
 });

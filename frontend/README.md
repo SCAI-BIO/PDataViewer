@@ -12,6 +12,7 @@ PDataViewer provides interactive tools for exploring the Parkinson's disease dat
 - **Mappings:** Visualize semantic relationships between variables across cohort studies.
 - **Longitudinal:** Explore measurement availability across follow-up visits.
 - **Contact Us:** Find information about the PDataViewer team.
+- **Race Distribution:** Explore recorded race selections across cohort studies.
 
 The frontend communicates with the PDataViewer FastAPI backend.
 
@@ -24,15 +25,18 @@ The frontend communicates with the PDataViewer FastAPI backend.
 - [TanStack Query](https://tanstack.com/query/latest) for API requests and caching
 - [TanStack Table](https://tanstack.com/table/latest) for data tables
 - [Apache ECharts](https://echarts.apache.org/) and [D3](https://d3js.org/) for visualizations
-- [Vitest](https://vitest.dev/) for testing
+- [Vitest](https://vitest.dev/) for unit and integration testing
+- [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) for component testing
+- [Mock Service Worker](https://mswjs.io/) for API request mocking
+- [Playwright](https://playwright.dev/) for browser-based end-to-end testing
 - [Oxlint](https://oxc.rs/docs/guide/usage/linter) for linting
 
 ## Requirements
 
 - [Node.js](https://nodejs.org/) 26 recommended; see the `engines` field in `package.json` for other supported versions
 - npm
-- A running PDataViewer FastAPI backend for data-dependent features
-- Docker (optional, for containerized deployment)
+- A running PDataViewer FastAPI backend for data-dependent application features (not required for automated frontend tests)
+- Chromium installed through Playwright for end-to-end testing
 
 Project dependencies are installed locally with npm. No global React or Vite installation is required.
 
@@ -52,9 +56,9 @@ When modifying dependencies, use `npm install` and commit the updated `package.j
 
 The frontend uses one Vite build-time variable:
 
-| Variable | Required for production Docker build | Description |
-| --- | --- | --- |
-| `VITE_API_URL` | Yes | Browser-accessible base URL of the PDataViewer API |
+| Variable       | Required for production Docker build | Description                                        |
+| -------------- | ------------------------------------ | -------------------------------------------------- |
+| `VITE_API_URL` | Yes                                  | Browser-accessible base URL of the PDataViewer API |
 
 ### Local development
 
@@ -173,28 +177,152 @@ When the backend runs in another Compose service, configure the development prox
 
 ## Development Checks
 
-Run all frontend checks with the same command intended for CI:
+Run the standard local development checks:
 
 ```bash
 npm run check
 ```
 
-This executes the following checks in order:
+This runs Oxlint with warnings treated as errors, the Vitest
+suite, TypeScript validation, and the Vite production build.
 
-1. `npm run lint:ci` — Oxlint with warnings treated as errors.
-2. `npm run test:run` — Vitest in non-watch mode.
-3. `npm run build` — TypeScript project build followed by the Vite production build.
+### Unit and Integration Testing
 
-Individual commands are also available:
+The frontend uses Vitest, React Testing Library, and Mock
+Service Worker (MSW) to test application behavior.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run lint` | Run Oxlint |
-| `npm run lint:fix` | Apply available automatic lint fixes |
-| `npm run typecheck` | Run `tsc -b` |
-| `npm run test` | Start Vitest in development mode |
-| `npm run test:run` | Run Vitest once |
-| `npm run build` | Type-check and build production assets |
+Tests are colocated with their implementations under `src/`.
+Shared testing utilities and synthetic API fixtures are
+located in `src/test/`.
+
+```bash
+npm run test
+```
+
+Run the complete suite once:
+
+```bash
+npm run test:run
+```
+
+Run the complete suite with coverage:
+
+```bash
+npm run test:coverage
+```
+
+Coverage is collected using V8 and must satisfy the following
+global thresholds:
+
+| Metric     | Minimum coverage |
+| ---------- | ---------------: |
+| Statements |              90% |
+| Branches   |              80% |
+| Functions  |              95% |
+| Lines      |              95% |
+
+Generated UI primitives in `src/components/ui/`, test files,
+test infrastructure, and TypeScript declaration files are
+excluded from coverage measurement.
+
+The coverage report is available at `coverage/index.html`.
+
+### End-to-End Testing
+
+Playwright tests are located in `e2e/` and execute against
+the compiled production application.
+
+Install the required Chromium browser:
+
+```bash
+npx playwright install chromium
+```
+
+On Linux, install the browser and its system dependencies:
+
+```bash
+npx playwright install --with-deps chromium
+```
+
+Run all browser tests:
+
+```bash
+npm run test:e2e
+```
+
+Playwright automatically builds the application and starts
+the Vite preview server. No separately running FastAPI
+backend, PostgreSQL database, or Keycloak instance is
+required.
+
+The suite uses two browser projects:
+
+- `desktop`: Desktop Chromium.
+- `mobile`: Chromium with Pixel 7 device emulation.
+
+Browser requests are intercepted using the shared MSW
+handlers. External network requests, including Google
+Analytics, are blocked.
+
+The end-to-end suite covers navigation, responsive layouts,
+cohort comparison, study ranking, biomarker distributions,
+longitudinal measurements, semantic mappings, race
+distribution, SVG exports, and analytics consent.
+
+### Available Commands
+
+| Command                   | Purpose                                |
+| ------------------------- | -------------------------------------- |
+| `npm run lint`            | Run Oxlint                             |
+| `npm run lint:fix`        | Apply automatic lint fixes             |
+| `npm run lint:ci`         | Run linting with warnings denied       |
+| `npm run typecheck`       | Validate TypeScript projects           |
+| `npm run test`            | Run Vitest in watch mode               |
+| `npm run test:run`        | Run Vitest once                        |
+| `npm run test:coverage`   | Run Vitest with coverage enforcement   |
+| `npm run test:e2e`        | Run Playwright tests                   |
+| `npm run test:e2e:ui`     | Open Playwright's interactive UI       |
+| `npm run test:e2e:headed` | Run tests in a visible browser         |
+| `npm run test:e2e:report` | Open the Playwright HTML report        |
+| `npm run build`           | Type-check and build production assets |
+| `npm run check`           | Run standard local development checks  |
+
+Individual browser specifications and projects can be
+selected through the Playwright CLI:
+
+```bash
+npm run test:e2e -- --project=desktop
+npm run test:e2e -- --project=mobile
+npm run test:e2e -- biomarkers.spec.ts
+```
+
+### Continuous Integration
+
+The GitHub Actions frontend workflow performs:
+
+1. Dependency installation using `npm ci`.
+2. Oxlint validation.
+3. Vitest tests with coverage enforcement.
+4. Coverage and test-result uploads to Codecov.
+5. Playwright Chromium installation.
+6. Production build and end-to-end testing.
+7. Playwright report and diagnostic artifact uploads.
+
+Vitest coverage and Playwright test results are reported
+separately. Browser tests do not contribute to Vitest's
+source-code coverage measurements.
+
+Playwright reports, failure screenshots, and traces are
+available through GitHub Actions artifacts.
+
+A complete local verification can be performed with:
+
+```bash
+npm run lint:ci
+npm run typecheck
+npm run test:coverage
+npm run test:e2e
+```
 
 ## Application Structure
 
@@ -239,3 +367,7 @@ Different API URLs require separate production builds unless runtime frontend co
 - [Vite Documentation](https://vite.dev/guide/)
 - [PDataViewer Repository](https://github.com/SCAI-BIO/PDataViewer)
 - [PDataViewer Documentation](https://github.com/SCAI-BIO/PDataViewer/wiki)
+
+```
+
+```

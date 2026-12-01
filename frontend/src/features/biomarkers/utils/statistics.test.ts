@@ -108,6 +108,101 @@ describe("calculateBoxplotStatistics", () => {
     expect(observations).toEqual([5, 1, 4, 2, 3]);
     expect(stats?.values).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it("handles exactly two observations", () => {
+    const stats = calculateBoxplotStatistics([2, 8]);
+
+    expect(stats).toMatchObject({
+      n: 2,
+      excludedCount: 0,
+      q1: 2,
+      median: 5,
+      q3: 8,
+      iqr: 6,
+      lowerWhisker: 2,
+      upperWhisker: 8,
+      mean: 5,
+      outliers: [],
+      values: [2, 8],
+    });
+
+    expect(stats?.standardDeviation).toBeCloseTo(Math.sqrt(18));
+  });
+
+  it("handles negative values and zero", () => {
+    const stats = calculateBoxplotStatistics([-2, -1, 0, 1, 2]);
+
+    expect(stats).toMatchObject({
+      q1: -1.25,
+      median: 0,
+      q3: 1.25,
+      iqr: 2.5,
+      lowerWhisker: -2,
+      upperWhisker: 2,
+      mean: 0,
+      outliers: [],
+    });
+
+    expect(stats?.standardDeviation).toBeCloseTo(Math.sqrt(2.5));
+  });
+
+  it("includes observations exactly on the outlier fences", () => {
+    const stats = calculateBoxplotStatistics([-3, 0, 0, 1, 1, 2, 2, 5]);
+
+    expect(stats).toMatchObject({
+      q1: 0,
+      median: 1,
+      q3: 2,
+      iqr: 2,
+      lowerWhisker: -3,
+      upperWhisker: 5,
+      outliers: [],
+    });
+  });
+
+  it("includes outliers when calculating the mean and standard deviation", () => {
+    const stats = calculateBoxplotStatistics([0, 0, 0, 0, 0, 6]);
+
+    expect(stats).toMatchObject({
+      n: 6,
+      mean: 1,
+      lowerWhisker: 0,
+      upperWhisker: 0,
+      outliers: [6],
+    });
+
+    expect(stats?.standardDeviation).toBeCloseTo(Math.sqrt(6));
+  });
+
+  it("maintains numerical precision for large offsets", () => {
+    const offset = 1e12;
+
+    const observations = [1, 2, 3, 4, 5].map((value) => offset + value);
+
+    const stats = calculateBoxplotStatistics(observations);
+
+    expect(stats).toMatchObject({
+      q1: offset + 1.75,
+      median: offset + 3,
+      q3: offset + 4.25,
+      iqr: 2.5,
+      mean: offset + 3,
+      outliers: [],
+    });
+
+    expect(stats?.standardDeviation).toBeCloseTo(Math.sqrt(2.5));
+  });
+
+  it("returns null when numerical overflow leaves no valid inliers", () => {
+    const observations = [
+      -Number.MAX_VALUE,
+      Number.MAX_VALUE,
+      Number.MAX_VALUE,
+    ];
+
+    expect(observations.every(Number.isFinite)).toBe(true);
+    expect(calculateBoxplotStatistics(observations)).toBeNull();
+  });
 });
 
 describe("toBoxplotTuple", () => {

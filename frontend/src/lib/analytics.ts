@@ -72,6 +72,7 @@ function getPageTitle(pathname: string): string {
     "/longitudinal": "Longitudinal",
     "/plot-longitudinal": "Variable-specific Follow-up",
     "/contact-us": "Contact Us",
+    "/races": "Race Distribution",
   };
 
   return `${titles[pathname] ?? "PDataViewer"} | PDataViewer`;
@@ -201,4 +202,12 @@ export function disableAnalytics(): void {
   window.gtag?.("consent", "update", deniedConsent);
 
   deleteAnalyticsCookies();
+}
+
+/**
+ * Reload the application after analytics consent is withdrawn
+ * to unload the previously initialized tracking script.
+ */
+export function reloadAfterAnalyticsWithdrawal(): void {
+  window.location.reload();
 }

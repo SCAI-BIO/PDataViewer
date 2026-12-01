@@ -27,7 +27,9 @@ export function LongitudinalPage() {
 
   const series = measurementsQuery.data ?? [];
 
-  const hasMeasurements = series.some((item) => item.points.length > 0);
+  const hasMeasurements = series.some((item) =>
+    item.points.some((point) => point.retentionPercent !== null),
+  );
 
   return (
     <PageLayout>
