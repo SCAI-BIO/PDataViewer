@@ -208,3 +208,127 @@ it("renders an empty state spanning all columns", () => {
     screen.getByRole("cell", { name: "No cohort data available." }),
   ).toHaveAttribute("colspan", "10");
 });
+
+it.each([
+  {
+    header: "Control",
+    ascending: ["Study C", "Study B", "Study A"],
+  },
+  {
+    header: "Prodromal",
+    ascending: ["Study B", "Study C", "Study A"],
+  },
+  {
+    header: "PD",
+    ascending: ["Study B", "Study A", "Study C"],
+  },
+  {
+    header: "≥ 2 Visits",
+    ascending: ["Study A", "Study B", "Study C"],
+  },
+  {
+    header: "Location",
+    ascending: ["Study A", "Study C", "Study B"],
+  },
+])(
+  "sorts $header in both directions while keeping missing values last",
+  async ({ header, ascending }) => {
+    const user = userEvent.setup();
+
+    const data: CohortData[] = [
+      {
+        ...studyB,
+        cohort: "Study 0",
+        participants: null,
+        controlParticipants: null,
+        prodromalParticipants: null,
+        pdParticipants: null,
+        longitudinalParticipants: null,
+        location: null,
+      },
+      {
+        ...studyB,
+        cohort: "Study C",
+        participants: 100,
+        controlParticipants: 0,
+        prodromalParticipants: 5,
+        pdParticipants: 80,
+        longitudinalParticipants: 60,
+        location: " Sweden ",
+      },
+      studyB,
+      {
+        ...studyA,
+        longitudinalParticipants: 20,
+      },
+    ];
+
+    render(<TestTable data={data} />);
+
+    const cohortHeader = screen.getByRole("columnheader", {
+      name: "Cohort",
+    });
+
+    const selectedHeader = screen.getByRole("columnheader", {
+      name: header,
+    });
+
+    const sortButton = within(selectedHeader).getByRole("button");
+
+    expect(getCohortOrder()).toEqual([
+      "Study 0",
+      "Study A",
+      "Study B",
+      "Study C",
+    ]);
+
+    await user.click(sortButton);
+
+    expect(getCohortOrder()).toEqual([...ascending, "Study 0"]);
+
+    expect(selectedHeader).toHaveAttribute("aria-sort", "ascending");
+
+    expect(cohortHeader).not.toHaveAttribute("aria-sort");
+
+    await user.click(sortButton);
+
+    expect(getCohortOrder()).toEqual([...ascending.toReversed(), "Study 0"]);
+
+    expect(selectedHeader).toHaveAttribute("aria-sort", "descending");
+  },
+);
+
+it.each(["", "   "])(
+  "sorts blank cohort locations last: %j",
+  async (location) => {
+    const user = userEvent.setup();
+
+    render(
+      <TestTable
+        data={[
+          {
+            ...studyB,
+            cohort: "Study 0",
+            location,
+          },
+          studyB,
+          studyA,
+        ]}
+      />,
+    );
+
+    const header = screen.getByRole("columnheader", {
+      name: "Location",
+    });
+
+    const sortButton = within(header).getByRole("button");
+
+    await user.click(sortButton);
+
+    expect(getCohortOrder()).toEqual(["Study A", "Study B", "Study 0"]);
+
+    await user.click(sortButton);
+
+    expect(getCohortOrder()).toEqual(["Study B", "Study A", "Study 0"]);
+  },
+);
