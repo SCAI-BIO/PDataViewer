@@ -56,6 +56,30 @@ jobs:
             --reporter=junit \
             --outputFile.junit=junit.xml
 
+      - name: Normalize coverage paths
+        run: sed -i 's|^SF:src/|SF:frontend/src/|' coverage/lcov.info
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: frontend/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Upload test results to Codecov
+        if: ${{ !cancelled() && hashFiles('frontend/junit.xml') != '' }}
+        uses: codecov/test-results-action@v1.2.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: frontend/junit.xml
+          flags: frontend
+          name: frontend-tests
+          disable_search: true
+          fail_ci_if_error: false
+
       - name: Build frontend
         run: npm run build
         env:
