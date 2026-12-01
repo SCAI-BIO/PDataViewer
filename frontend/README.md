@@ -367,7 +367,3 @@ Different API URLs require separate production builds unless runtime frontend co
 - [Vite Documentation](https://vite.dev/guide/)
 - [PDataViewer Repository](https://github.com/SCAI-BIO/PDataViewer)
 - [PDataViewer Documentation](https://github.com/SCAI-BIO/PDataViewer/wiki)
-
-```
-
-```
