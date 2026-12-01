@@ -9,6 +9,7 @@
 [![Backend checks](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/backend-checks.yml/badge.svg?branch=main)](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/backend-checks.yml)
 [![Backend coverage](https://codecov.io/gh/SCAI-BIO/PDataViewer/branch/main/graph/badge.svg?flag=backend)](https://codecov.io/gh/SCAI-BIO/PDataViewer)
 [![Frontend checks](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/frontend-checks.yml/badge.svg?branch=main)](https://github.com/SCAI-BIO/PDataViewer/actions/workflows/frontend-checks.yml)
+[![Frontend coverage](https://codecov.io/gh/SCAI-BIO/PDataViewer/branch/main/graph/badge.svg?flag=frontend)](https://codecov.io/gh/SCAI-BIO/PDataViewer)
 [![Version](https://img.shields.io/github/v/release/SCAI-BIO/PDataViewer)](https://github.com/SCAI-BIO/PDataViewer/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![DOI](https://zenodo.org/badge/785700235.svg)](https://zenodo.org/doi/10.5281/zenodo.13629127)
@@ -422,14 +423,43 @@ docker compose down
 
 ### Frontend Checks
 
-The frontend defines one command for CI-compatible linting, testing, type checking, and production bundling:
+Run the standard local development checks:
 
 ```bash
 cd frontend
 npm run check
 ```
 
-This runs `lint:ci` (Oxlint with warnings denied), `test:run` (Vitest once), and `build` (`tsc -b && vite build`). Individual checks can also be run with `npm run lint`, `npm run typecheck`, `npm run test:run`, and `npm run build`. The frontend workflow can use the same `npm run check` command.
+This runs Oxlint, Vitest, TypeScript validation, and the
+Vite production build.
+
+Run tests with coverage enforcement:
+
+```bash
+npm run test:coverage
+```
+
+The frontend requires at least 90% statement coverage,
+80% branch coverage, 95% function coverage, and 95%
+line coverage.
+
+For browser-based end-to-end testing, install Chromium
+and execute Playwright:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+Automated frontend tests use synthetic API responses and
+do not require a running backend.
+
+GitHub Actions runs linting, Vitest with coverage
+enforcement, the production build, and Playwright tests.
+Coverage and test results are uploaded to Codecov.
+
+See the [frontend documentation](frontend/README.md)
+for additional testing commands and configuration.
 
 ### Backend Linting
 
