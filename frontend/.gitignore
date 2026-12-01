@@ -27,4 +27,9 @@ dist-ssr
 coverage/
 junit.xml
 
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+
 .env.production
