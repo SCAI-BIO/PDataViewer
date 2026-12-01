@@ -76,7 +76,15 @@ export function RaceDistributionPage() {
           width="full"
           description="Shares are calculated from selected race responses, not unique participants."
         >
-          {hasSelections ? (
+          {distributionQuery.isPending ? (
+            <LoadingState message="Loading race distribution..." />
+          ) : distributionQuery.isError &&
+            distributionQuery.data === undefined ? (
+            <ErrorState
+              message={`Could not load race distribution. ${distributionQuery.error.message}`}
+              onRetry={() => void distributionQuery.refetch()}
+            />
+          ) : (
             <div className="space-y-4">
               {distributionQuery.isError && (
                 <ErrorState
@@ -85,23 +93,29 @@ export function RaceDistributionPage() {
                   retryLabel="Retry refresh"
                 />
               )}
+
               {distributionQuery.isFetching && (
                 <output className="block text-center text-sm text-muted-foreground">
                   Updating race distribution...
                 </output>
               )}
-              <Suspense fallback={<LoadingState message="Loading chart..." />}>
-                <RaceDistributionChart
-                  data={distribution}
-                  cohortCount={selectedCohort ? 1 : availableCohorts.length}
+
+              {hasSelections ? (
+                <Suspense
+                  fallback={<LoadingState message="Loading chart..." />}
+                >
+                  <RaceDistributionChart
+                    data={distribution}
+                    cohortCount={selectedCohort ? 1 : availableCohorts.length}
+                  />
+                </Suspense>
+              ) : (
+                <EmptyState
+                  message="No race selections found"
+                  description="The selected cohorts do not contain any positive race selections."
                 />
-              </Suspense>
+              )}
             </div>
-          ) : (
-            <EmptyState
-              message="No race selections found"
-              description="The selected cohorts do not contain any positive race selections."
-            />
           )}
         </PageSection>
       )}
