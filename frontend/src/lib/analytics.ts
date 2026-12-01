@@ -72,6 +72,7 @@ function getPageTitle(pathname: string): string {
     "/longitudinal": "Longitudinal",
     "/plot-longitudinal": "Variable-specific Follow-up",
     "/contact-us": "Contact Us",
+    "/races": "Race Distribution",
   };
 
   return `${titles[pathname] ?? "PDataViewer"} | PDataViewer`;
