@@ -49,6 +49,12 @@ export default defineConfig({
         "src/components/ui/**",
       ],
       reporter: ["text", "html", "lcov", "json-summary"],
+      thresholds: {
+        statements: 90,
+        branches: 80,
+        functions: 95,
+        lines: 95,
+      },
     },
   },
 });
