@@ -1,11 +1,12 @@
 from io import BytesIO
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, call, create_autospec
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import pytest
 
 from pdataviewer.api.schemas import UploadType
+from pdataviewer.api.services import imports
 from pdataviewer.api.services.imports import ImportService, ImportValidationError, PreparedImport, prepare_import
 from pdataviewer.database.repositories.biomarkers import BiomarkerRepository
 from pdataviewer.database.repositories.cohort_race import CohortRaceRepository
@@ -145,16 +146,44 @@ async def test_process_zip_imports_csv_members_in_sorted_order(
 
 
 @pytest.mark.parametrize("files", [{}, {"README.md": b"documentation", "directory.csv/": b""}])
-async def test_process_zip_rejects_archives_without_csv_files(
-    service: ImportService, import_methods: dict[UploadType, AsyncMock], files: dict[str, bytes]
-):
-    prepared = prepare_import(filename="measurements.zip", contents=make_zip(files), upload_type=UploadType.BIOMARKERS)
-
+def test_prepare_import_rejects_archives_without_csv_files(files: dict[str, bytes]):
     with pytest.raises(ImportValidationError, match="contains no CSV files"):
+        prepare_import("measurements.zip", make_zip(files), UploadType.BIOMARKERS)
+
+
+@pytest.mark.parametrize(
+    ("filename", "contents"),
+    [("nested/ .csv", CSV_CONTENTS), ("archive.zip", make_zip({"nested/ .csv": CSV_CONTENTS}))],
+)
+def test_prepare_import_rejects_missing_variable_names(filename, contents):
+    with pytest.raises(ImportValidationError, match="variable name") as exc:
+        prepare_import(filename, contents, UploadType.BIOMARKERS)
+
+    assert filename in str(exc.value)
+    assert "nested/ .csv" in str(exc.value)
+
+
+def test_prepare_import_rejects_encrypted_csv(monkeypatch):
+    member = ZipInfo("nested/Age.csv")
+    member.flag_bits = 1
+    monkeypatch.setattr(imports, "get_csv_members", lambda archive: [member])
+
+    with pytest.raises(ImportValidationError, match=r"CSV member 'nested/Age\.csv' in 'age\.zip' is encrypted"):
+        prepare_import("age.zip", make_zip({member.filename: CSV_CONTENTS}), UploadType.BIOMARKERS)
+
+
+async def test_corrupt_member_is_reported_only_when_reading(service, monkeypatch):
+    contents = make_zip({"nested/Age.csv": CSV_CONTENTS})
+
+    def fail_read(*args):
+        raise BadZipFile("CRC check failed")
+
+    monkeypatch.setattr(ZipFile, "read", fail_read)
+    prepared = prepare_import("age.zip", contents, UploadType.BIOMARKERS)
+    with pytest.raises(ImportValidationError, match="CRC check failed") as exc:
         await service.process(prepared)
 
-    for method in import_methods.values():
-        method.assert_not_called()
+    assert exc.value.__notes__ == ["Import source: 'age.zip::nested/Age.csv'"]
 
 
 async def test_process_zip_rejects_invalid_archive(
@@ -202,7 +231,9 @@ async def test_process_propagates_repository_errors(
     method.side_effect = ValueError("Invalid measurement")
     prepared = prepare_import(filename="Age.csv", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
 
-    with pytest.raises(ValueError, match="Invalid measurement"):
+    with pytest.raises(ValueError, match="Invalid measurement") as exc:
         await service.process(prepared)
 
+    assert exc.value is method.side_effect
+    assert exc.value.__notes__ == ["Import source: 'Age.csv'"]
     method.assert_awaited_once_with(CSV_CONTENTS, "Age")
