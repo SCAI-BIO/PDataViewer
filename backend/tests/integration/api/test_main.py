@@ -10,6 +10,8 @@ from pdataviewer.database.models import Base, Cohort
 
 EXPECTED_ROUTES = {
     "/version": "get",
+    "/health/live": "get",
+    "/health/ready": "get",
     "/cohorts/": "get",
     "/cohorts/metadata": "get",
     "/cdm/variables": "get",
