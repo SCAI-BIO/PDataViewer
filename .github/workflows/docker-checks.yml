@@ -1,0 +1,92 @@
+name: Docker checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/Dockerfile"
+      - "frontend/Dockerfile.dev"
+      - "frontend/Dockerfile.prod"
+      - "frontend/nginx.conf"
+      - "docker-compose.yml"
+      - ".github/workflows/docker-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and start the API with PostgreSQL
+        run: docker compose up --build --detach backend
+
+      - name: Request API version
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            --max-time 5 http://127.0.0.1:5000/version --output version.json
+          jq -e 'type == "string" and length > 0' version.json
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color backend postgres
+
+  frontend-dev:
+    name: Frontend development image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and start Vite
+        run: |
+          docker build --file frontend/Dockerfile.dev --tag frontend-dev:test frontend
+          docker run --detach --name frontend-dev --publish 127.0.0.1:5173:5173 \
+            --env VITE_API_URL=/api frontend-dev:test
+
+      - name: Request the app entry point
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            --max-time 5 http://127.0.0.1:5173/ --output index.html
+          grep -Fq 'id="root"' index.html
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs frontend-dev
+
+  frontend-prod:
+    name: Frontend production image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and start Nginx
+        run: |
+          docker build --file frontend/Dockerfile.prod --tag frontend-prod:test \
+            --build-arg VITE_API_URL=/api frontend
+          docker run --detach --name frontend-prod --publish 127.0.0.1:8080:80 frontend-prod:test
+
+      - name: Request the app entry point and its JavaScript bundle
+        run: |
+          base_url=http://127.0.0.1:8080
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            --max-time 5 "$base_url/" --output index.html
+          grep -Fq 'id="root"' index.html
+          asset=$(sed -nE 's#.*<script[^>]* src="(/assets/[^"]+\.js)"[^>]*>.*#\1#p' index.html | head -n 1)
+          test -n "$asset"
+          curl --fail --silent --show-error --max-time 5 "$base_url$asset" \
+            --output bundle.js --write-out '%{content_type}\n' | grep -Eq '^(text|application)/javascript(;|$)'
+          test -s bundle.js
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs frontend-prod
