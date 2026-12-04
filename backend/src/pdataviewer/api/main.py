@@ -15,7 +15,7 @@ from pdataviewer.api.config import (
     SWAGGER_UI_OAUTH_CONFIG,
 )
 from pdataviewer.api.dependencies import dispose_engine, engine
-from pdataviewer.api.routers import biomarkers, cdm, cohorts, longitudinal, races, study_picker, visualization
+from pdataviewer.api.routers import biomarkers, cdm, cohorts, health, longitudinal, races, study_picker, visualization
 from pdataviewer.api.routers import database as database_router
 from pdataviewer.database.models import Base
 
@@ -53,6 +53,7 @@ def get_current_version() -> str:
     return APP_VERSION
 
 
+app.include_router(health.router)
 app.include_router(biomarkers.router)
 app.include_router(longitudinal.router)
 app.include_router(cdm.router)
