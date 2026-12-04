@@ -49,7 +49,9 @@ async def test_get_study_picker_variables_returns_empty_results(client: AsyncCli
     assert response.json() == []
 
 
-async def test_get_study_picker_variables_excludes_structural_identifiers(client: AsyncClient, seeded_cdm: None) -> None:
+async def test_get_study_picker_variables_excludes_structural_identifiers(
+    client: AsyncClient, seeded_cdm: None
+) -> None:
     response = await client.get(VARIABLES_ENDPOINT)
 
     assert response.status_code == 200
@@ -85,7 +87,9 @@ async def test_rank_cohorts_normalizes_requested_variables(client: AsyncClient, 
     ]
 
 
-async def test_rank_cohorts_returns_empty_results_for_unmapped_variables(client: AsyncClient, seeded_cdm: None) -> None:
+async def test_rank_cohorts_returns_empty_results_for_unmapped_variables(
+    client: AsyncClient, seeded_cdm: None
+) -> None:
     response = await client.post(RANK_ENDPOINT, json=["Unmapped"])
 
     assert response.status_code == 200

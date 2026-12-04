@@ -127,7 +127,7 @@ The frontend uses React Router for navigation, TanStack Query for server state, 
 
 For local development:
 
-- [Python](https://www.python.org/) >=3.14, <3.15
+- [Python](https://www.python.org/) >=3.15, <3.16
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - [Node.js](https://nodejs.org/) 26 (recommended; the frontend also supports the versions listed in its `package.json` `engines` field)
 - npm

@@ -36,7 +36,9 @@ async def test_empty_database_returns_empty_results(repository: BiomarkerReposit
     assert await repository.get_measurement_values("Age", "Study A", "PD") == []
 
 
-async def test_import_measurements_persists_all_fields(repository: BiomarkerRepository, db_engine: AsyncEngine) -> None:
+async def test_import_measurements_persists_all_fields(
+    repository: BiomarkerRepository, db_engine: AsyncEngine
+) -> None:
     contents = CSV_HEADER + (b"0, Study A ,60.5, PD \n1,Study A,70,HC\n0,Study B,50,PD\n")
     await repository.import_measurements(contents, " Age ")
 
@@ -175,7 +177,9 @@ async def test_import_measurements_processes_batches(
     contents = CSV_HEADER + b"".join(f"{index},Study A,{index + 10},PD\n".encode() for index in range(row_count))
     await repository.import_measurements(contents, "Score")
 
-    assert await repository.get_measurement_values("Score", "Study A") == [float(index + 10) for index in range(row_count)]
+    assert await repository.get_measurement_values("Score", "Study A") == [
+        float(index + 10) for index in range(row_count)
+    ]
 
 
 async def test_import_measurements_rolls_back_all_batches_on_database_error(

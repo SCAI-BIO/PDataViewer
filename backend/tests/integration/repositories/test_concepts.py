@@ -237,7 +237,9 @@ async def test_import_cdm_rolls_back_concepts_when_mapping_insert_fails(
     repository: ConceptRepository, db_session: AsyncSession, cohort_ids: dict[str, int]
 ) -> None:
     contents = b"Feature,Study A\nAge,age\n"
-    await db_session.execute(text("ALTER TABLE mappings ADD CONSTRAINT test_reject_modality CHECK (modality <> 'Rejected')"))
+    await db_session.execute(
+        text("ALTER TABLE mappings ADD CONSTRAINT test_reject_modality CHECK (modality <> 'Rejected')")
+    )
 
     with pytest.raises(IntegrityError, match="test_reject_modality"):
         await repository.import_cdm(contents, modality="Rejected")

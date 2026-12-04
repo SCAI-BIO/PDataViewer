@@ -47,7 +47,9 @@ async def seeded_longitudinal(db_session: AsyncSession) -> None:
 
     repository = LongitudinalRepository(session=db_session, cohort_repository=CohortRepository(db_session))
 
-    await repository.import_measurements(CSV_HEADER + (b"0,Study C,20,30\n0,Study A,70,100\n"), variable_name="Motor score")
+    await repository.import_measurements(
+        CSV_HEADER + (b"0,Study C,20,30\n0,Study A,70,100\n"), variable_name="Motor score"
+    )
 
     await repository.import_measurements(
         CSV_HEADER + (b"12,Study B,42,60\n6.5,Study A,85,100\n0,Study B,60,60\n12,Study A,0,100\n0,Study A,100,100\n"),
@@ -75,7 +77,8 @@ async def test_get_longitudinal_variables_returns_unique_sorted_variables(
 
 
 @pytest.mark.parametrize(
-    ("variable", "expected"), [("Age", AGE_STUDY_A + AGE_STUDY_B), ("Motor score", MOTOR_SCORE_STUDY_A + MOTOR_SCORE_STUDY_C)]
+    ("variable", "expected"),
+    [("Age", AGE_STUDY_A + AGE_STUDY_B), ("Motor score", MOTOR_SCORE_STUDY_A + MOTOR_SCORE_STUDY_C)],
 )
 async def test_get_longitudinal_data_filters_by_variable(
     client: AsyncClient, seeded_longitudinal: None, variable: str, expected: LongitudinalResponse
@@ -88,7 +91,9 @@ async def test_get_longitudinal_data_filters_by_variable(
 
     assert records == expected
     assert all(isinstance(record["months"], float) for record in records)
-    assert all(isinstance(record["patientCount"], int) and isinstance(record["totalPatientCount"], int) for record in records)
+    assert all(
+        isinstance(record["patientCount"], int) and isinstance(record["totalPatientCount"], int) for record in records
+    )
 
 
 @pytest.mark.parametrize(

@@ -43,7 +43,9 @@ def test_keycloak_urls_are_normalized(settings_factory):
 
 
 def test_allowed_origins_are_normalized_and_deduplicated(settings_factory):
-    settings = settings_factory(ALLOWED_ORIGINS=[" http://localhost:5173/ ", "http://localhost:5173", "https://example.test"])
+    settings = settings_factory(
+        ALLOWED_ORIGINS=[" http://localhost:5173/ ", "http://localhost:5173", "https://example.test"]
+    )
 
     assert settings.allowed_origins == ["http://localhost:5173", "https://example.test"]
 
@@ -77,7 +79,9 @@ def test_invalid_keycloak_urls_are_rejected(settings_factory, url):
         settings_factory(KEYCLOAK_URL=url)
 
 
-@pytest.mark.parametrize("field", ["POSTGRES_USER", "POSTGRES_HOST", "POSTGRES_DB", "KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID"])
+@pytest.mark.parametrize(
+    "field", ["POSTGRES_USER", "POSTGRES_HOST", "POSTGRES_DB", "KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID"]
+)
 def test_blank_required_settings_are_rejected(settings_factory, field):
     with pytest.raises(ValidationError, match=field):
         settings_factory(**{field: " "})

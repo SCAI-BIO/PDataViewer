@@ -103,6 +103,8 @@ async def client(api_app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def authenticated_client(api_app: FastAPI, access_token: str) -> AsyncIterator[AsyncClient]:
     """Provide an authenticated HTTP client."""
     async with AsyncClient(
-        transport=ASGITransport(app=api_app), base_url=TEST_BASE_URL, headers={"Authorization": f"Bearer {access_token}"}
+        transport=ASGITransport(app=api_app),
+        base_url=TEST_BASE_URL,
+        headers={"Authorization": f"Bearer {access_token}"},
     ) as http_client:
         yield http_client

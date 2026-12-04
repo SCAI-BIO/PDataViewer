@@ -18,7 +18,8 @@ def test_load_numeric_variable_mappings_retains_rank_two(tmp_path):
 
 def test_load_baseline_cohorts_retains_baseline_visits(tmp_path):
     (tmp_path / "Study A.csv").write_text(
-        "ID,Months,Diagnosis,age,empty_column\nA,0,PD,60,\nA,12,PD,61,\nB,0,HC,70,\nC,invalid,PD,65,\n", encoding="utf-8"
+        "ID,Months,Diagnosis,age,empty_column\nA,0,PD,60,\nA,12,PD,61,\nB,0,HC,70,\nC,invalid,PD,65,\n",
+        encoding="utf-8",
     )
 
     result = biomarkers.load_baseline_cohorts(tmp_path)
@@ -38,7 +39,8 @@ def test_load_baseline_cohorts_rejects_empty_directory(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("contents", "missing_column"), [("ID,Months,age\nA,0,60\n", "Diagnosis"), ("ID,Diagnosis,age\nA,PD,60\n", "Months")]
+    ("contents", "missing_column"),
+    [("ID,Months,age\nA,0,60\n", "Diagnosis"), ("ID,Diagnosis,age\nA,PD,60\n", "Months")],
 )
 def test_load_baseline_cohorts_requires_columns(tmp_path, contents, missing_column):
     (tmp_path / "Study A.csv").write_text(contents, encoding="utf-8")
@@ -61,12 +63,17 @@ def test_extract_variables_excludes_missing_measurements_and_diagnoses():
     }
 
     mappings = pd.DataFrame(
-        {"Feature": ["Age", "Unmapped variable", None, " "], "Study A": ["age, alternate_age", "missing_column", "age", "age"]}
+        {
+            "Feature": ["Age", "Unmapped variable", None, " "],
+            "Study A": ["age, alternate_age", "missing_column", "age", "age"],
+        }
     )
 
     result = biomarkers.extract_variables(cohort_data, mappings)
 
-    assert result == {"Age": {"Study A": [{"measurement": 60, "diagnosis": "PD"}, {"measurement": 0, "diagnosis": "PD"}]}}
+    assert result == {
+        "Age": {"Study A": [{"measurement": 60, "diagnosis": "PD"}, {"measurement": 0, "diagnosis": "PD"}]}
+    }
 
 
 def test_extract_variables_requires_feature_column():
@@ -86,7 +93,9 @@ def test_write_variable_files_regenerates_identifiers_independently(tmp_path, mo
         ),
     }
 
-    mappings = pd.DataFrame({"Feature": ["Age", "Motor/Score"], "Study A": ["age", "score"], "Study B": ["age", "score"]})
+    mappings = pd.DataFrame(
+        {"Feature": ["Age", "Motor/Score"], "Study A": ["age", "score"], "Study B": ["age", "score"]}
+    )
     extracted = biomarkers.extract_variables(cohort_data, mappings)
     shuffle_calls = 0
 

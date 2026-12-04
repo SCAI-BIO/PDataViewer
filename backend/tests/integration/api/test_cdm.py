@@ -77,7 +77,9 @@ async def test_get_modalities_returns_unique_sorted_modalities(client: AsyncClie
     assert response.json() == ["Clinical", "Demographics"]
 
 
-async def test_get_modalities_excludes_imports_without_mappings(client: AsyncClient, repository: ConceptRepository) -> None:
+async def test_get_modalities_excludes_imports_without_mappings(
+    client: AsyncClient, repository: ConceptRepository
+) -> None:
     await repository.import_cdm(b"Feature,Study A,Study B\nAge,,\nScore,No total score.,\n", modality="Clinical")
     variables_response = await client.get("/cdm/variables")
     modalities_response = await client.get("/cdm/modalities")

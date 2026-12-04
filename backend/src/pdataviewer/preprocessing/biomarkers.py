@@ -39,7 +39,7 @@ def load_baseline_cohorts(patient_level_directory: Path) -> dict[str, pd.DataFra
     patient_level_files = sorted(patient_level_directory.glob("*.csv"))
 
     if not patient_level_files:
-        raise FileNotFoundError("No patient-level CSV files found in " f"{patient_level_directory}")
+        raise FileNotFoundError(f"No patient-level CSV files found in {patient_level_directory}")
 
     cohorts: dict[str, pd.DataFrame] = {}
 

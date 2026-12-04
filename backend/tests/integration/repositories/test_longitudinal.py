@@ -42,7 +42,9 @@ async def test_empty_database_returns_empty_results(repository: LongitudinalRepo
     assert await repository.get_variables() == []
 
 
-async def test_import_measurements_persists_all_fields(repository: LongitudinalRepository, db_engine: AsyncEngine) -> None:
+async def test_import_measurements_persists_all_fields(
+    repository: LongitudinalRepository, db_engine: AsyncEngine
+) -> None:
     contents = CSV_HEADER + (b"0, Study A ,100,100\n6.5,Study A,90,100\n12,Study A,80,100\n0,Study B,50,60\n")
     await repository.import_measurements(contents, " Age ")
 
@@ -63,13 +65,18 @@ async def test_import_measurements_persists_all_fields(repository: LongitudinalR
         assert len({record["id"] for record in records}) == 4
         assert all(record["id"] > 0 for record in records)
         assert all(
-            set(record) == {"id", "months", "variable", "patientCount", "totalPatientCount", "cohort"} for record in records
+            set(record) == {"id", "months", "variable", "patientCount", "totalPatientCount", "cohort"}
+            for record in records
         )
 
 
 async def test_get_all_filters_by_variable_and_cohort(repository: LongitudinalRepository) -> None:
-    await repository.import_measurements(CSV_HEADER + (b"0,Study A,80,100\n12,Study A,60,100\n0,Study C,40,50\n"), "Score")
-    await repository.import_measurements(CSV_HEADER + (b"0,Study A,100,100\n12,Study A,80,100\n0,Study B,50,60\n"), "Age")
+    await repository.import_measurements(
+        CSV_HEADER + (b"0,Study A,80,100\n12,Study A,60,100\n0,Study C,40,50\n"), "Score"
+    )
+    await repository.import_measurements(
+        CSV_HEADER + (b"0,Study A,100,100\n12,Study A,80,100\n0,Study B,50,60\n"), "Age"
+    )
 
     assert await repository.get_variables() == ["Age", "Score"]
 

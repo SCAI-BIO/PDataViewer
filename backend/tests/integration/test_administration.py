@@ -53,12 +53,19 @@ async def populate_database(engine: AsyncEngine) -> None:
         session.add_all(
             [
                 Mapping(source_id=source.id, target_id=target.id, modality="Demographics"),
-                BiomarkerMeasurement(variable="Age", participant_id=0, cohort_id=cohort.id, measurement=60.0, diagnosis="PD"),
+                BiomarkerMeasurement(
+                    variable="Age", participant_id=0, cohort_id=cohort.id, measurement=60.0, diagnosis="PD"
+                ),
                 LongitudinalMeasurement(
                     variable="Age", months=0, cohort_id=cohort.id, patient_count=80, total_patient_count=100
                 ),
                 CohortRace(
-                    cohort_id=cohort.id, race_id=race.id, selected_count=80, valid_count=100, unknown_count=0, missing_count=0
+                    cohort_id=cohort.id,
+                    race_id=race.id,
+                    selected_count=80,
+                    valid_count=100,
+                    unknown_count=0,
+                    missing_count=0,
                 ),
             ]
         )
@@ -125,7 +132,12 @@ async def test_recreated_schema_preserves_database_constraints(db_engine: AsyncE
 
         session.add(
             CohortRace(
-                cohort_id=cohort_id, race_id=race_id, selected_count=120, valid_count=100, unknown_count=0, missing_count=0
+                cohort_id=cohort_id,
+                race_id=race_id,
+                selected_count=120,
+                valid_count=100,
+                unknown_count=0,
+                missing_count=0,
             )
         )
 
@@ -135,7 +147,9 @@ async def test_recreated_schema_preserves_database_constraints(db_engine: AsyncE
         await session.rollback()
 
         session.add(
-            LongitudinalMeasurement(variable="Age", months=0, cohort_id=999999, patient_count=80, total_patient_count=100)
+            LongitudinalMeasurement(
+                variable="Age", months=0, cohort_id=999999, patient_count=80, total_patient_count=100
+            )
         )
 
         with pytest.raises(IntegrityError):

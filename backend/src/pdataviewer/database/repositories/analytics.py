@@ -153,7 +153,7 @@ class AnalyticsRepository(BaseRepository):
         if unknown_variables:
             unknown = ", ".join(unknown_variables)
 
-            raise ValueError("Requested CDM variables do not exist in the " f"database: {unknown}")
+            raise ValueError(f"Requested CDM variables do not exist in the database: {unknown}")
 
         cohort_concept = aliased(Concept)
 
@@ -195,7 +195,7 @@ class AnalyticsRepository(BaseRepository):
                     cohort.name.casefold(),
                     {
                         "cohort": cohort.name,
-                        "found": (f"{found_count}/{total_variables} " f"({percentage}%)"),
+                        "found": (f"{found_count}/{total_variables} ({percentage}%)"),
                         "missing": ", ".join(missing_variables),
                     },
                 )

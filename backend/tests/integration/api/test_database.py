@@ -72,7 +72,9 @@ async def upload_sample_data(client: AsyncClient) -> None:
 
     for upload_type, filename, contents in uploads:
         response = await client.post(
-            IMPORT_ENDPOINT, params={"upload_type": upload_type.value}, files={"file": (filename, contents, "text/csv")}
+            IMPORT_ENDPOINT,
+            params={"upload_type": upload_type.value},
+            files={"file": (filename, contents, "text/csv")},
         )
 
         assert response.status_code == 202
@@ -164,7 +166,9 @@ async def test_import_data_rejects_invalid_uploads(
     authenticated_client: AsyncClient, background_task: AsyncMock, filename: str, contents: bytes, message: str
 ) -> None:
     response = await authenticated_client.post(
-        IMPORT_ENDPOINT, params={"upload_type": "metadata"}, files={"file": (filename, contents, "application/octet-stream")}
+        IMPORT_ENDPOINT,
+        params={"upload_type": "metadata"},
+        files={"file": (filename, contents, "application/octet-stream")},
     )
 
     assert response.status_code == 400
@@ -210,7 +214,9 @@ async def test_import_data_logs_background_validation_failure(
 
     with caplog.at_level(logging.INFO, logger=import_tasks.__name__):
         response = await authenticated_client.post(
-            IMPORT_ENDPOINT, params={"upload_type": "metadata"}, files={"file": ("invalid_metadata.csv", contents, "text/csv")}
+            IMPORT_ENDPOINT,
+            params={"upload_type": "metadata"},
+            files={"file": ("invalid_metadata.csv", contents, "text/csv")},
         )
 
     assert response.status_code == 202

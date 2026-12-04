@@ -177,7 +177,9 @@ class ConceptRepository(BaseRepository):
             return []
 
         parts = (part.strip() for part in str(value).split(","))
-        return list(dict.fromkeys(part for part in parts if part and part.casefold() != MISSING_TOTAL_SCORE.casefold()))
+        return list(
+            dict.fromkeys(part for part in parts if part and part.casefold() != MISSING_TOTAL_SCORE.casefold())
+        )
 
     async def _insert_cohort_concepts(self, concepts: set[tuple[str, int]]) -> None:
         if not concepts:

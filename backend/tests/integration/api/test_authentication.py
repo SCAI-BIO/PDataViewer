@@ -105,7 +105,12 @@ async def test_protected_endpoints_reject_invalid_authorization_headers(
 
 @pytest.mark.parametrize("claim", ["exp", "aud", "nbf"])
 async def test_protected_endpoints_reject_invalid_token_claims(
-    client: AsyncClient, seeded_cohort: None, signing_key: RSAPrivateKey, token_key_id: str, claims: TokenClaims, claim: str
+    client: AsyncClient,
+    seeded_cohort: None,
+    signing_key: RSAPrivateKey,
+    token_key_id: str,
+    claims: TokenClaims,
+    claim: str,
 ) -> None:
     invalid_values: dict[str, str | int] = {
         "exp": 0,
@@ -120,7 +125,12 @@ async def test_protected_endpoints_reject_invalid_token_claims(
 
 @pytest.mark.parametrize("claim", ["exp", "aud"])
 async def test_protected_endpoints_reject_missing_required_claims(
-    client: AsyncClient, seeded_cohort: None, signing_key: RSAPrivateKey, token_key_id: str, claims: TokenClaims, claim: str
+    client: AsyncClient,
+    seeded_cohort: None,
+    signing_key: RSAPrivateKey,
+    token_key_id: str,
+    claims: TokenClaims,
+    claim: str,
 ) -> None:
     del claims[claim]
     token = jwt.encode(claims, signing_key, algorithm="RS256", headers={"kid": token_key_id})
@@ -165,7 +175,9 @@ async def test_protected_endpoints_handle_jwks_connection_failure(
     client: AsyncClient, seeded_cohort: None, access_token: str, offline_jwks: Mock
 ) -> None:
     offline_jwks.side_effect = PyJWKClientConnectionError("Unable to retrieve JWKS")
-    await assert_protected_endpoints_reject_credentials(client, f"Bearer {access_token}", expected_detail=INVALID_CREDENTIALS)
+    await assert_protected_endpoints_reject_credentials(
+        client, f"Bearer {access_token}", expected_detail=INVALID_CREDENTIALS
+    )
     offline_jwks.assert_called()
 
 

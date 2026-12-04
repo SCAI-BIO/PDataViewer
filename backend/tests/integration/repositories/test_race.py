@@ -17,7 +17,9 @@ async def test_empty_database_returns_empty_results(repository: RaceRepository) 
     assert await repository.get_name_to_id_map() == {}
 
 
-async def test_ensure_categories_normalizes_and_persists_names(repository: RaceRepository, db_engine: AsyncEngine) -> None:
+async def test_ensure_categories_normalizes_and_persists_names(
+    repository: RaceRepository, db_engine: AsyncEngine
+) -> None:
     categories = (" White ", "Asian", "Black or African American", "White", " Asian ")
     await repository.ensure_categories(category for category in categories)
 
@@ -75,7 +77,9 @@ async def test_ensure_categories_handles_empty_input(repository: RaceRepository)
 
 
 @pytest.mark.parametrize("invalid_category", ["", " "])
-async def test_ensure_categories_rejects_invalid_names_atomically(repository: RaceRepository, invalid_category: str) -> None:
+async def test_ensure_categories_rejects_invalid_names_atomically(
+    repository: RaceRepository, invalid_category: str
+) -> None:
     await repository.ensure_categories(["White"])
     original_ids = await repository.get_name_to_id_map()
 
@@ -85,7 +89,9 @@ async def test_ensure_categories_rejects_invalid_names_atomically(repository: Ra
     assert await repository.get_name_to_id_map() == original_ids
 
 
-async def test_ensure_categories_rolls_back_database_errors(repository: RaceRepository, db_session: AsyncSession) -> None:
+async def test_ensure_categories_rolls_back_database_errors(
+    repository: RaceRepository, db_session: AsyncSession
+) -> None:
     await repository.ensure_categories(["White"])
     original_ids = await repository.get_name_to_id_map()
     await db_session.execute(text("ALTER TABLE race ADD CONSTRAINT test_reject_race CHECK (race <> 'Rejected')"))
@@ -103,7 +109,9 @@ async def test_ensure_categories_rolls_back_database_errors(repository: RaceRepo
     assert current_ids["White"] == original_ids["White"]
 
 
-async def test_database_rejects_duplicate_race_categories(repository: RaceRepository, db_session: AsyncSession) -> None:
+async def test_database_rejects_duplicate_race_categories(
+    repository: RaceRepository, db_session: AsyncSession
+) -> None:
     db_session.add_all([Race(race="White"), Race(race="White")])
 
     with pytest.raises(IntegrityError):

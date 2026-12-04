@@ -57,7 +57,9 @@ def make_zip(files: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-async def test_background_import_supports_all_upload_types(db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture) -> None:
+async def test_background_import_supports_all_upload_types(
+    db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
     uploads: list[tuple[UploadType, str, bytes]] = [
         (UploadType.METADATA, "metadata.csv", METADATA_CSV),
         (UploadType.CDM, "Demographics.csv", CDM_CSV),
@@ -88,7 +90,9 @@ async def test_background_import_supports_all_upload_types(db_engine: AsyncEngin
 
         records = await longitudinal.get_all(variable="Age")
 
-        assert sorted((record["months"], record["patientCount"], record["totalPatientCount"]) for record in records) == [
+        assert sorted(
+            (record["months"], record["patientCount"], record["totalPatientCount"]) for record in records
+        ) == [
             (0.0, 2, 2),
             (12.0, 1, 2),
         ]
@@ -103,7 +107,9 @@ async def test_background_import_supports_all_upload_types(db_engine: AsyncEngin
     assert not any(message.startswith("Background import failed") for message in caplog.messages)
 
 
-async def test_background_import_processes_zip_archive(db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture) -> None:
+async def test_background_import_processes_zip_archive(
+    db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
     await seed_cohort(db_engine)
 
     contents = make_zip(
@@ -129,7 +135,9 @@ async def test_background_import_processes_zip_archive(db_engine: AsyncEngine, c
     assert "Background import completed successfully for 'measurements.zip'" in caplog.messages
 
 
-async def test_background_import_rolls_back_failed_import(db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture) -> None:
+async def test_background_import_rolls_back_failed_import(
+    db_engine: AsyncEngine, caplog: pytest.LogCaptureFixture
+) -> None:
     await seed_cohort(db_engine)
 
     async with AsyncSession(db_engine) as session:

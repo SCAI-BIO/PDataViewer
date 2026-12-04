@@ -13,7 +13,9 @@ def race_cdm_directory(tmp_path):
         {
             "Feature": [f"{race.RACE_FEATURE_PREFIX}{category}" for category in race.RACE_CATEGORIES],
             "Rank": [1] * len(race.RACE_CATEGORIES),
-            **{cohort: [f"race_{index}" for index in range(len(race.RACE_CATEGORIES))] for cohort in race.RACE_COHORTS},
+            **{
+                cohort: [f"race_{index}" for index in range(len(race.RACE_CATEGORIES))] for cohort in race.RACE_COHORTS
+            },
         }
     )
 
@@ -122,7 +124,9 @@ def test_load_race_cohorts_rejects_missing_files(tmp_path):
         race.load_race_cohorts(tmp_path)
 
 
-@pytest.mark.parametrize(("contents", "missing_column"), [("Months,race_0\n0,1\n", "ID"), ("ID,race_0\n001,1\n", "Months")])
+@pytest.mark.parametrize(
+    ("contents", "missing_column"), [("Months,race_0\n0,1\n", "ID"), ("ID,race_0\n001,1\n", "Months")]
+)
 def test_load_race_cohorts_requires_columns(race_data_directory, contents, missing_column):
     patient_level_directory = race_data_directory / "patient_level"
     (patient_level_directory / "PPMI.csv").write_text(contents, encoding="utf-8")
@@ -148,8 +152,22 @@ def test_extract_race_counts_preserves_multiple_selections():
     assert result.columns.tolist() == list(race.OUTPUT_COLUMNS)
 
     assert result.to_dict(orient="records") == [
-        {"cohort": "PPMI", "race": "White", "selected_count": 2, "valid_count": 3, "unknown_count": 0, "missing_count": 0},
-        {"cohort": "PPMI", "race": "Asian", "selected_count": 2, "valid_count": 3, "unknown_count": 0, "missing_count": 0},
+        {
+            "cohort": "PPMI",
+            "race": "White",
+            "selected_count": 2,
+            "valid_count": 3,
+            "unknown_count": 0,
+            "missing_count": 0,
+        },
+        {
+            "cohort": "PPMI",
+            "race": "Asian",
+            "selected_count": 2,
+            "valid_count": 3,
+            "unknown_count": 0,
+            "missing_count": 0,
+        },
     ]
 
 
@@ -160,7 +178,14 @@ def test_extract_race_counts_handles_unknown_and_missing_responses(cohort):
     result = race.extract_race_counts(cohorts, mappings)
 
     assert result.to_dict(orient="records") == [
-        {"cohort": cohort, "race": "White", "selected_count": 1, "valid_count": 4, "unknown_count": 1, "missing_count": 0}
+        {
+            "cohort": cohort,
+            "race": "White",
+            "selected_count": 1,
+            "valid_count": 4,
+            "unknown_count": 1,
+            "missing_count": 0,
+        }
     ]
 
 
