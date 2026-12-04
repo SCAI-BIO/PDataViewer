@@ -65,7 +65,7 @@ KEYCLOAK_URL=http://localhost:8080
 KEYCLOAK_REALM=myrealm
 KEYCLOAK_CLIENT_ID=pdataviewer-api
 
-ALLOWED_ORIGINS='["http://localhost:4200"]'
+ALLOWED_ORIGINS='["http://localhost:5173"]'
 ```
 
 `ALLOWED_ORIGINS` must be a valid JSON array of origin strings.
