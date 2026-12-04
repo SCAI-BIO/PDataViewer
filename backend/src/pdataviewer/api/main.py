@@ -22,11 +22,11 @@ from pdataviewer.database.models import Base
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-    """Initialize database tables and dispose of the engine on shutdown."""
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-
+    """Initialize database tables and dispose of the engine on shutdown or startup failure."""
     try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
         yield
     finally:
         await dispose_engine()
