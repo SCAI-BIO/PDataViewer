@@ -54,7 +54,7 @@ def optional_string(value: Any) -> str | None:
     return text or None
 
 
-def required_int(value: Any, *, field_name: str) -> int:
+def required_int(value: Any, *, field_name: str, minimum: int | None = None) -> int:
     """Convert a scalar value to an integer without truncation."""
     if is_missing_scalar(value):
         raise ValueError(f"{field_name} is missing")
@@ -67,15 +67,19 @@ def required_int(value: Any, *, field_name: str) -> int:
     if not math.isfinite(numeric_value) or not numeric_value.is_integer():
         raise ValueError(f"{field_name} must be an integer")
 
-    return int(numeric_value)
+    result = int(numeric_value)
+    if minimum is not None and result < minimum:
+        raise ValueError(f"{field_name} must be at least {minimum}")
+
+    return result
 
 
-def optional_int(value: Any, *, field_name: str) -> int | None:
+def optional_int(value: Any, *, field_name: str, minimum: int | None = None) -> int | None:
     """Convert an optional scalar value to an integer."""
     if is_missing_scalar(value):
         return None
 
-    return required_int(value, field_name=field_name)
+    return required_int(value, field_name=field_name, minimum=minimum)
 
 
 def required_float(value: Any, *, field_name: str) -> float:

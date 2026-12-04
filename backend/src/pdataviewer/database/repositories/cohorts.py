@@ -64,16 +64,20 @@ class CohortRepository(BaseRepository):
                 cohorts_data.append(
                     {
                         "name": required_string(row[column_indices["cohort"]], field_name="cohort"),
-                        "participants": optional_int(row[column_indices["participants"]], field_name="participants"),
+                        "participants": optional_int(
+                            row[column_indices["participants"]], field_name="participants", minimum=0
+                        ),
                         "control_participants": optional_int(
-                            row[column_indices["healthyControls"]], field_name="healthyControls"
+                            row[column_indices["healthyControls"]], field_name="healthyControls", minimum=0
                         ),
                         "prodromal_participants": optional_int(
-                            row[column_indices["prodromalPatients"]], field_name="prodromalPatients"
+                            row[column_indices["prodromalPatients"]], field_name="prodromalPatients", minimum=0
                         ),
-                        "pd_participants": optional_int(row[column_indices["pdPatients"]], field_name="pdPatients"),
+                        "pd_participants": optional_int(
+                            row[column_indices["pdPatients"]], field_name="pdPatients", minimum=0
+                        ),
                         "longitudinal_participants": optional_int(
-                            row[column_indices["longitudinalPatients"]], field_name="longitudinalPatients"
+                            row[column_indices["longitudinalPatients"]], field_name="longitudinalPatients", minimum=0
                         ),
                         "follow_up_interval": optional_string(row[column_indices["followUpInterval"]]),
                         "location": optional_string(row[column_indices["location"]]),
