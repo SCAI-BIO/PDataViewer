@@ -1,6 +1,8 @@
 import io
 import logging
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from pdataviewer.api.schemas import UploadType
@@ -19,6 +21,7 @@ from pdataviewer.database.repositories.concepts import ConceptRepository
 from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
 
 logger = logging.getLogger(__name__)
+ZIP_ENCRYPTED_FLAG = 0x1
 
 
 class ImportValidationError(ValueError):
@@ -27,15 +30,58 @@ class ImportValidationError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class PreparedImport:
-    """Validated input for a background import."""
+    """An upload checked for valid metadata. CSV contents are read during processing."""
 
     filename: str
     contents: bytes
     upload_type: UploadType
 
 
+def _validated_variable_name(filename: str, *, archive_name: str | None = None) -> str:
+    try:
+        return get_variable_name(filename)
+    except ValueError as error:
+        if archive_name is not None:
+            raise ImportValidationError(f"{error} in ZIP archive {archive_name!r}") from error
+        raise ImportValidationError(str(error)) from error
+
+
+def _open_zip_archive(contents: bytes) -> zipfile.ZipFile:
+    try:
+        return zipfile.ZipFile(io.BytesIO(contents))
+    except (zipfile.BadZipFile, OSError, EOFError, ValueError, NotImplementedError) as error:
+        raise ImportValidationError("The uploaded file is not a valid ZIP archive.") from error
+
+
+def _csv_imports(archive: zipfile.ZipFile, filename: str) -> list[tuple[zipfile.ZipInfo, str]]:
+    """Check all CSV member metadata before any import starts."""
+    members = sorted(get_csv_members(archive), key=lambda member: member.filename.casefold())
+    if not members:
+        raise ImportValidationError(f"ZIP archive {filename!r} contains no CSV files.")
+
+    imports = []
+    for member in members:
+        if member.flag_bits & ZIP_ENCRYPTED_FLAG:
+            raise ImportValidationError(f"CSV member {member.filename!r} in {filename!r} is encrypted.")
+        if member.file_size == 0:
+            raise ImportValidationError(f"CSV member {member.filename!r} in {filename!r} is empty.")
+        imports.append((member, _validated_variable_name(member.filename, archive_name=filename)))
+
+    return imports
+
+
+@contextmanager
+def _import_source(source: str) -> Iterator[None]:
+    """Keep the original exception and identify its CSV in the background task's traceback."""
+    try:
+        yield
+    except Exception as error:
+        error.add_note(f"Import source: {source!r}")
+        raise
+
+
 def prepare_import(filename: str, contents: bytes, upload_type: UploadType) -> PreparedImport:
-    """Validate and prepare an uploaded database import."""
+    """Validate upload metadata without decompressing CSV members."""
     normalized_filename = filename.strip()
 
     if not normalized_filename:
@@ -45,18 +91,20 @@ def prepare_import(filename: str, contents: bytes, upload_type: UploadType) -> P
         raise ImportValidationError("The uploaded file is empty.")
 
     suffix = get_file_suffix(normalized_filename)
-
     if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
         raise ImportValidationError("Invalid file type. Only .zip and .csv files are accepted.")
 
-    if suffix == ZIP_SUFFIX and not zipfile.is_zipfile(io.BytesIO(contents)):
-        raise ImportValidationError("The uploaded file is not a valid ZIP archive.")
+    if suffix == CSV_SUFFIX:
+        _validated_variable_name(normalized_filename)
+    else:
+        with _open_zip_archive(contents) as archive:
+            _csv_imports(archive, normalized_filename)
 
     return PreparedImport(filename=normalized_filename, contents=contents, upload_type=upload_type)
 
 
 class ImportService:
-    """Coordinate database imports across domain repositories."""
+    """Import CSVs in order. Each repository commits its own writes."""
 
     def __init__(
         self,
@@ -77,13 +125,14 @@ class ImportService:
         suffix = get_file_suffix(prepared_import.filename)
 
         if suffix == CSV_SUFFIX:
-            logger.info("Processing CSV file: %s", prepared_import.filename)
+            logger.info("Processing CSV file %r", prepared_import.filename)
 
-            await self._run_import(
-                upload_type=prepared_import.upload_type,
-                data=prepared_import.contents,
-                variable_name=get_variable_name(prepared_import.filename),
-            )
+            with _import_source(prepared_import.filename):
+                await self._run_import(
+                    upload_type=prepared_import.upload_type,
+                    data=prepared_import.contents,
+                    variable_name=_validated_variable_name(prepared_import.filename),
+                )
             return
 
         if suffix == ZIP_SUFFIX:
@@ -94,30 +143,26 @@ class ImportService:
 
     async def _process_zip_archive(self, prepared_import: PreparedImport) -> None:
         """Process all CSV files contained in a ZIP archive."""
-        archive_buffer = io.BytesIO(prepared_import.contents)
+        with _open_zip_archive(prepared_import.contents) as archive:
+            imports = _csv_imports(archive, prepared_import.filename)
+            logger.info("Found %d CSV files in archive %r", len(imports), prepared_import.filename)
 
-        try:
-            with zipfile.ZipFile(archive_buffer) as archive:
-                csv_members = sorted(get_csv_members(archive), key=lambda member: member.filename.casefold())
-
-                if not csv_members:
-                    raise ImportValidationError(f"ZIP archive {prepared_import.filename!r} contains no CSV files.")
-
-                logger.info("Found %d CSV files in archive %s", len(csv_members), prepared_import.filename)
-
-                for index, member in enumerate(csv_members, start=1):
-                    logger.info("[%d/%d] Importing %s", index, len(csv_members), member.filename)
-
+            for index, (member, variable_name) in enumerate(imports, start=1):
+                logger.info(
+                    "[%d/%d] Importing %r from %r", index, len(imports), member.filename, prepared_import.filename
+                )
+                with _import_source(f"{prepared_import.filename}::{member.filename}"):
+                    try:
+                        data = archive.read(member)
+                    except zipfile.BadZipFile as error:
+                        raise ImportValidationError(
+                            f"Could not read CSV member {member.filename!r}: {error}"
+                        ) from error
                     await self._run_import(
                         upload_type=prepared_import.upload_type,
-                        data=archive.read(member),
-                        variable_name=get_variable_name(member.filename),
+                        data=data,
+                        variable_name=variable_name,
                     )
-
-        except zipfile.BadZipFile as error:
-            raise ImportValidationError(
-                f"Uploaded file {prepared_import.filename!r} is not a valid ZIP archive."
-            ) from error
 
     async def _run_import(self, upload_type: UploadType, data: bytes, variable_name: str) -> None:
         """Delegate one CSV import to its domain repository."""
