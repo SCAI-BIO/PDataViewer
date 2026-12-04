@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     keycloak_realm: str = Field(default="myrealm", validation_alias="KEYCLOAK_REALM")
     keycloak_client_id: str = Field(default="pdataviewer-api", validation_alias="KEYCLOAK_CLIENT_ID")
     allowed_origins: list[str] = Field(
-        default_factory=lambda: ["http://localhost:4200"], validation_alias="ALLOWED_ORIGINS"
+        default_factory=lambda: ["http://localhost:5173"], validation_alias="ALLOWED_ORIGINS"
     )
 
     @field_validator("postgres_user", "postgres_host", "postgres_db", "keycloak_realm", "keycloak_client_id")
