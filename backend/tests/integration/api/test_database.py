@@ -127,7 +127,8 @@ async def test_import_data_supports_zip_archives(
 ) -> None:
     contents = make_zip(
         {
-            "Age.csv": BIOMARKER_CSV,
+            "first/Age.csv": b"participantNumber,cohort,measurement,diagnosis\n0,Study A,60,PD\n",
+            "second/Age.csv": b"participantNumber,cohort,measurement,diagnosis\n1,Study A,70,HC\n",
             "Motor score.csv": (b"participantNumber,cohort,measurement,diagnosis\n0,Study A,10,PD\n1,Study A,20,HC\n"),
             "README.md": b"Documentation",
         }
@@ -152,6 +153,10 @@ async def test_import_data_supports_zip_archives(
     assert response.status_code == 200
     assert response.json() == [10.0, 20.0]
 
+    response = await client.get("/biomarkers/cohorts/Study A/diagnoses/Complete", params={"biomarker": "Age"})
+    assert response.status_code == 200
+    assert response.json() == [60.0, 70.0]
+
 
 @pytest.mark.parametrize(
     ("filename", "contents", "message"),
@@ -160,6 +165,12 @@ async def test_import_data_supports_zip_archives(
         ("metadata.csv", b"", "The uploaded file is empty."),
         ("metadata.txt", METADATA_CSV, "Invalid file type. Only .zip and .csv files are accepted."),
         ("metadata.zip", b"invalid ZIP archive", "The uploaded file is not a valid ZIP archive."),
+        ("metadata.zip", make_zip({"README": b"notes"}), "ZIP archive 'metadata.zip' contains no CSV files."),
+        (
+            "metadata.zip",
+            make_zip({"first.csv": METADATA_CSV, "nested/empty.csv": b""}),
+            "CSV member 'nested/empty.csv' in 'metadata.zip' is empty.",
+        ),
     ],
 )
 async def test_import_data_rejects_invalid_uploads(
@@ -228,6 +239,25 @@ async def test_import_data_logs_background_validation_failure(
 
     assert response.status_code == 200
     assert response.json() == ["Study A"]
+
+
+async def test_zip_import_logs_failing_member_and_keeps_earlier_commit(
+    authenticated_client: AsyncClient, client: AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    contents = make_zip({"first.csv": METADATA_CSV, "nested/incomplete.csv": b"cohort,color\nStudy B,#654321\n"})
+    with caplog.at_level(logging.ERROR, logger=import_tasks.__name__):
+        response = await authenticated_client.post(
+            IMPORT_ENDPOINT,
+            params={"upload_type": "metadata"},
+            files={"file": ("metadata.zip", contents, "application/zip")},
+        )
+
+    assert response.status_code == 202
+    assert "Import source: 'metadata.zip::nested/incomplete.csv'" in caplog.text
+    assert "missing required columns" in caplog.text
+    cohorts = await client.get("/cohorts/")
+    assert cohorts.status_code == 200
+    assert cohorts.json() == ["Study A"]
 
 
 async def test_import_data_requires_authentication(
