@@ -421,6 +421,8 @@ docker compose down
 
 ## Development Checks
 
+For pull requests that change a Dockerfile, `docker-compose.yml`, the Nginx configuration, or the [Docker checks workflow](.github/workflows/docker-checks.yml), CI builds and smoke-tests the backend and both frontend images.
+
 ### Frontend Checks
 
 Run the standard local development checks:
