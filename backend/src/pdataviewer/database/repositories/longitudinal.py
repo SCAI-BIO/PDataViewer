@@ -87,10 +87,15 @@ class LongitudinalRepository(BaseRepository):
                         continue
 
                     months = required_float(row[column_indices["months"]], field_name="months")
-                    patient_count = required_int(row[column_indices["patientCount"]], field_name="patientCount")
-                    total_patient_count = required_int(
-                        row[column_indices["totalPatientCount"]], field_name="totalPatientCount"
+                    patient_count = required_int(
+                        row[column_indices["patientCount"]], field_name="patientCount", minimum=0
                     )
+                    total_patient_count = required_int(
+                        row[column_indices["totalPatientCount"]], field_name="totalPatientCount", minimum=0
+                    )
+
+                    if patient_count > total_patient_count:
+                        raise ValueError("patientCount cannot exceed totalPatientCount")
 
                     record = {
                         "variable": variable_name,
