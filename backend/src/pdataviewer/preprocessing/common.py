@@ -63,7 +63,7 @@ def sanitize_filename(value: str) -> str:
     sanitized = INVALID_FILENAME_CHARACTERS.sub("-", value).strip().rstrip(".")
 
     if not sanitized:
-        raise ValueError(f"Variable name {value!r} cannot be converted " "to a valid filename")
+        raise ValueError(f"Variable name {value!r} cannot be converted to a valid filename")
 
     return sanitized
 

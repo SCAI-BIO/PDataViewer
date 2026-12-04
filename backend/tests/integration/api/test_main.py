@@ -37,7 +37,9 @@ EXPECTED_ROUTES = {
 
 async def get_table_names(engine: AsyncEngine) -> set[str]:
     async with engine.connect() as connection:
-        names = await connection.run_sync(lambda sync_connection: inspect(sync_connection).get_table_names(schema="public"))
+        names = await connection.run_sync(
+            lambda sync_connection: inspect(sync_connection).get_table_names(schema="public")
+        )
 
     return set(names)
 
@@ -137,7 +139,9 @@ async def test_cors_accepts_preflight_from_configured_origin(client: AsyncClient
     assert response.headers["access-control-allow-credentials"] == "true"
 
     allowed_methods = {method.strip() for method in response.headers["access-control-allow-methods"].split(",")}
-    allowed_headers = {header.strip().lower() for header in response.headers["access-control-allow-headers"].split(",")}
+    allowed_headers = {
+        header.strip().lower() for header in response.headers["access-control-allow-headers"].split(",")
+    }
 
     assert "POST" in allowed_methods
     assert {"authorization", "content-type"} <= allowed_headers
@@ -146,7 +150,11 @@ async def test_cors_accepts_preflight_from_configured_origin(client: AsyncClient
 async def test_cors_rejects_preflight_from_unconfigured_origin(client: AsyncClient) -> None:
     response = await client.options(
         "/database/import",
-        headers={"Origin": "null", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"},
+        headers={
+            "Origin": "null",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization",
+        },
     )
 
     assert response.status_code == 400

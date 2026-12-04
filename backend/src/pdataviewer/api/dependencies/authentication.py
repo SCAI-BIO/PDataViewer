@@ -10,7 +10,7 @@ from pdataviewer.api.config import KEYCLOAK_CERTS_URL, KEYCLOAK_CLIENT_ID, KEYCL
 
 JWT_ALGORITHM = "RS256"
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl=(f"{KEYCLOAK_ISSUER}" "/protocol/openid-connect/token"))
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=(f"{KEYCLOAK_ISSUER}/protocol/openid-connect/token"))
 jwks_client = PyJWKClient(KEYCLOAK_CERTS_URL)
 
 

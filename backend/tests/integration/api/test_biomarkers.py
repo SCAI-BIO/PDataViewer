@@ -27,7 +27,9 @@ async def seeded_biomarkers(db_session: AsyncSession) -> None:
 
     await db_session.commit()
     repository = BiomarkerRepository(session=db_session, cohort_repository=CohortRepository(db_session))
-    await repository.import_measurements(CSV_HEADER + (b"0,Study A,10,PD\n0,Study C,20.25,HC\n"), variable_name="Motor score")
+    await repository.import_measurements(
+        CSV_HEADER + (b"0,Study A,10,PD\n0,Study C,20.25,HC\n"), variable_name="Motor score"
+    )
 
     await repository.import_measurements(
         CSV_HEADER + (b"0,Study A,62.5,PD\n1,Study A,51,HC\n2,Study A,62.5,PD\n3,Study A,0,HC\n0,Study B,71,PD\n"),
@@ -44,7 +46,9 @@ async def seeded_biomarkers(db_session: AsyncSession) -> None:
         (MEASUREMENTS_ENDPOINT.format(cohort="Study A", diagnosis="Complete"), {"biomarker": "Age"}),
     ],
 )
-async def test_biomarker_endpoints_return_empty_results(client: AsyncClient, endpoint: str, params: dict[str, str]) -> None:
+async def test_biomarker_endpoints_return_empty_results(
+    client: AsyncClient, endpoint: str, params: dict[str, str]
+) -> None:
     response = await client.get(endpoint, params=params)
 
     assert response.status_code == 200
@@ -59,7 +63,8 @@ async def test_get_biomarkers_returns_unique_sorted_variables(client: AsyncClien
 
 
 @pytest.mark.parametrize(
-    ("biomarker", "expected"), [("Age", ["Study A", "Study B"]), ("Motor score", ["Study A", "Study C"]), ("Unknown", [])]
+    ("biomarker", "expected"),
+    [("Age", ["Study A", "Study B"]), ("Motor score", ["Study A", "Study C"]), ("Unknown", [])],
 )
 async def test_get_biomarker_cohorts_filters_by_variable(
     client: AsyncClient, seeded_biomarkers: None, biomarker: str, expected: list[str]

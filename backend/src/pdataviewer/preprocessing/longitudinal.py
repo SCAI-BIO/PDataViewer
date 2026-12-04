@@ -31,7 +31,7 @@ def load_participant_data(patient_level_directory: Path) -> dict[str, pd.DataFra
     participant_level_files = sorted(patient_level_directory.glob("*.csv"))
 
     if not participant_level_files:
-        raise FileNotFoundError("No patient-level CSV files found in " f"{patient_level_directory}")
+        raise FileNotFoundError(f"No patient-level CSV files found in {patient_level_directory}")
 
     participant_data: dict[str, pd.DataFrame] = {}
 
@@ -149,9 +149,7 @@ def write_longitudinal_files(longitudinal_variables: LongitudinalVariables, outp
 
         if existing_variable != variable:
             raise ValueError(
-                f"Variables {existing_variable!r} and "
-                f"{variable!r} resolve to the same output "
-                f"filename: {filename}.csv"
+                f"Variables {existing_variable!r} and {variable!r} resolve to the same output filename: {filename}.csv"
             )
 
         output_dataframe = dataframe.set_index(["months", "cohort"])

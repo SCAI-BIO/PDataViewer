@@ -60,7 +60,7 @@ class Settings(BaseSettings):
             normalized_origin = origin.strip().rstrip("/")
 
             if normalized_origin == "*":
-                raise ValueError("ALLOWED_ORIGINS cannot contain '*' while " "CORS credentials are enabled")
+                raise ValueError("ALLOWED_ORIGINS cannot contain '*' while CORS credentials are enabled")
 
             parsed_origin = urlsplit(normalized_origin)
 
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
                 raise ValueError(f"Invalid CORS origin: {origin!r}")
 
             if parsed_origin.path or parsed_origin.query or parsed_origin.fragment:
-                raise ValueError("CORS origins must contain only the scheme, " f"host, and optional port: {origin!r}")
+                raise ValueError(f"CORS origins must contain only the scheme, host, and optional port: {origin!r}")
 
             if normalized_origin not in normalized_origins:
                 normalized_origins.append(normalized_origin)
@@ -90,12 +90,12 @@ class Settings(BaseSettings):
     @property
     def keycloak_issuer(self) -> str:
         """Return the configured Keycloak issuer URL."""
-        return f"{self.keycloak_url}/realms/" f"{self.keycloak_realm}"
+        return f"{self.keycloak_url}/realms/{self.keycloak_realm}"
 
     @property
     def keycloak_certs_url(self) -> str:
         """Return the Keycloak JSON Web Key Set URL."""
-        return f"{self.keycloak_issuer}" "/protocol/openid-connect/certs"
+        return f"{self.keycloak_issuer}/protocol/openid-connect/certs"
 
 
 @cache
@@ -123,7 +123,7 @@ KEYCLOAK_CERTS_URL = settings.keycloak_certs_url
 ALLOWED_ORIGINS = settings.allowed_origins
 APP_VERSION = "0.0.3"  # This string will be replaced by CI
 APP_TITLE = "PDATAVIEWER API"
-APP_DESCRIPTION = "API interface to access programmatic functionalities " "of PDATAVIEWER"
+APP_DESCRIPTION = "API interface to access programmatic functionalities of PDATAVIEWER"
 CONTACT_INFO = {"name": "Dr. Marc Jacobs", "email": "marc.jacobs@scai.fraunhofer.de"}
 LICENSE_INFO = {"name": "Apache 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0.html"}
 

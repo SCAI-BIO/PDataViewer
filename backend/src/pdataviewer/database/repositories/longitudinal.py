@@ -108,7 +108,7 @@ class LongitudinalRepository(BaseRepository):
 
                     records[key] = record
                 except ValueError as exc:
-                    raise ValueError("Invalid longitudinal measurement at " f"CSV row {row_number}: {exc}") from exc
+                    raise ValueError(f"Invalid longitudinal measurement at CSV row {row_number}: {exc}") from exc
 
             if not records:
                 return

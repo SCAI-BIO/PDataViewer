@@ -47,7 +47,7 @@ def prepare_import(filename: str, contents: bytes, upload_type: UploadType) -> P
     suffix = get_file_suffix(normalized_filename)
 
     if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
-        raise ImportValidationError("Invalid file type. Only .zip and .csv files " "are accepted.")
+        raise ImportValidationError("Invalid file type. Only .zip and .csv files are accepted.")
 
     if suffix == ZIP_SUFFIX and not zipfile.is_zipfile(io.BytesIO(contents)):
         raise ImportValidationError("The uploaded file is not a valid ZIP archive.")
@@ -90,7 +90,7 @@ class ImportService:
             await self._process_zip_archive(prepared_import)
             return
 
-        raise ImportValidationError(f"Unsupported file type for " f"{prepared_import.filename!r}")
+        raise ImportValidationError(f"Unsupported file type for {prepared_import.filename!r}")
 
     async def _process_zip_archive(self, prepared_import: PreparedImport) -> None:
         """Process all CSV files contained in a ZIP archive."""
@@ -98,12 +98,10 @@ class ImportService:
 
         try:
             with zipfile.ZipFile(archive_buffer) as archive:
-                csv_members = sorted(get_csv_members(archive), key=lambda member: (member.filename.casefold()))
+                csv_members = sorted(get_csv_members(archive), key=lambda member: member.filename.casefold())
 
                 if not csv_members:
-                    raise ImportValidationError(
-                        f"ZIP archive " f"{prepared_import.filename!r} " "contains no CSV files."
-                    )
+                    raise ImportValidationError(f"ZIP archive {prepared_import.filename!r} contains no CSV files.")
 
                 logger.info("Found %d CSV files in archive %s", len(csv_members), prepared_import.filename)
 
@@ -118,7 +116,7 @@ class ImportService:
 
         except zipfile.BadZipFile as error:
             raise ImportValidationError(
-                f"Uploaded file " f"{prepared_import.filename!r} " "is not a valid ZIP archive."
+                f"Uploaded file {prepared_import.filename!r} is not a valid ZIP archive."
             ) from error
 
     async def _run_import(self, upload_type: UploadType, data: bytes, variable_name: str) -> None:

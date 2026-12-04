@@ -138,7 +138,9 @@ async def test_dependency_injection_reuses_session_within_request() -> None:
 
         return {
             "shared_session": (
-                cohorts.session is session and concepts.session is session and concepts.cohort_repository.session is session
+                cohorts.session is session
+                and concepts.session is session
+                and concepts.cohort_repository.session is session
             ),
             "empty_cohorts": await cohorts.get_names() == [],
         }

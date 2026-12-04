@@ -160,7 +160,9 @@ async def test_import_metadata_handles_header_only_csv(repository: CohortReposit
     ("contents", "message"),
     [(b"", "cohort metadata CSV is empty"), (b"cohort,color\nStudy A,#123456\n", "missing required columns")],
 )
-async def test_import_metadata_rejects_invalid_csv(repository: CohortRepository, contents: bytes, message: str) -> None:
+async def test_import_metadata_rejects_invalid_csv(
+    repository: CohortRepository, contents: bytes, message: str
+) -> None:
     with pytest.raises(ValueError, match=message):
         await repository.import_metadata(contents)
 
@@ -179,7 +181,9 @@ async def test_import_metadata_rejects_invalid_csv(repository: CohortRepository,
         ("longitudinalPatients", "invalid"),
     ],
 )
-async def test_import_metadata_rejects_invalid_rows_atomically(repository: CohortRepository, field: str, value: str) -> None:
+async def test_import_metadata_rejects_invalid_rows_atomically(
+    repository: CohortRepository, field: str, value: str
+) -> None:
     valid_row = {"cohort": "Study A", "participants": "100", "color": "#123456"}
     invalid_row = {"cohort": "Study B", "color": "#654321"} | {field: value}
     contents = make_metadata_csv(valid_row, invalid_row)
@@ -218,7 +222,9 @@ async def test_get_longitudinal_cohort_ids_returns_distinct_cohorts(
     assert await repository.get_longitudinal_cohort_ids() == {cohort_a.id, cohort_b.id}
 
 
-async def test_import_metadata_rolls_back_database_errors(repository: CohortRepository, db_session: AsyncSession) -> None:
+async def test_import_metadata_rolls_back_database_errors(
+    repository: CohortRepository, db_session: AsyncSession
+) -> None:
     contents = make_metadata_csv(
         {"cohort": "Study A", "color": "#123456"}, {"cohort": "Study B", "color": "#654321", "doi": "x" * 256}
     )

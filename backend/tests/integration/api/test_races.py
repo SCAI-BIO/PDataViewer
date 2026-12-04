@@ -72,7 +72,9 @@ async def seeded_races(db_session: AsyncSession) -> None:
     await race_repository.ensure_categories(["Native Hawaiian or Other Pacific Islander"])
 
 
-@pytest.mark.parametrize("endpoint", [RACES_ENDPOINT, DISTRIBUTION_ENDPOINT, COHORTS_ENDPOINT, f"{COHORTS_ENDPOINT}/Study A"])
+@pytest.mark.parametrize(
+    "endpoint", [RACES_ENDPOINT, DISTRIBUTION_ENDPOINT, COHORTS_ENDPOINT, f"{COHORTS_ENDPOINT}/Study A"]
+)
 async def test_race_endpoints_return_empty_results(client: AsyncClient, endpoint: str) -> None:
     response = await client.get(endpoint)
 
@@ -84,7 +86,12 @@ async def test_get_race_categories_returns_unique_sorted_categories(client: Asyn
     response = await client.get(RACES_ENDPOINT)
 
     assert response.status_code == 200
-    assert response.json() == ["Asian", "Black or African American", "Native Hawaiian or Other Pacific Islander", "White"]
+    assert response.json() == [
+        "Asian",
+        "Black or African American",
+        "Native Hawaiian or Other Pacific Islander",
+        "White",
+    ]
 
 
 async def test_get_race_cohorts_returns_only_cohorts_with_race_data(client: AsyncClient, seeded_races: None) -> None:
@@ -119,7 +126,8 @@ async def test_get_race_distribution_aggregates_and_filters_cohorts(
 
 
 @pytest.mark.parametrize(
-    ("cohort_name", "expected"), [("Study A", STUDY_A_COUNTS), ("Study B", STUDY_B_COUNTS), ("Study C", []), ("Unknown", [])]
+    ("cohort_name", "expected"),
+    [("Study A", STUDY_A_COUNTS), ("Study B", STUDY_B_COUNTS), ("Study C", []), ("Unknown", [])],
 )
 async def test_get_cohort_race_data_returns_matching_counts(
     client: AsyncClient, seeded_races: None, cohort_name: str, expected: RaceResponse

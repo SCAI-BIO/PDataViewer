@@ -138,7 +138,9 @@ async def test_get_cohort_metadata_reflects_longitudinal_data_availability(
     assert metadata["Study B"]["longitudinalDataAvailable"] is True
     assert metadata["Study C"]["longitudinalDataAvailable"] is False
 
-    await db_session.execute(delete(LongitudinalMeasurement).where(LongitudinalMeasurement.cohort_id == cohort_ids["Study B"]))
+    await db_session.execute(
+        delete(LongitudinalMeasurement).where(LongitudinalMeasurement.cohort_id == cohort_ids["Study B"])
+    )
     await db_session.commit()
     response = await client.get("/cohorts/metadata")
 

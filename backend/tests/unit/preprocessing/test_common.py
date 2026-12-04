@@ -61,7 +61,9 @@ def test_load_cdm_mappings_combines_files_and_normalizes_missing_values(tmp_path
         "Feature,Rank,Cohort A,Definition\nUPDRS,2,No total score., Motor score\n", encoding="utf-8"
     )
 
-    (tmp_path / "Demographics.csv").write_text("Feature,Rank,Cohort A,CURIE,Synonyms\nAge,2,age,C:1,Years\n", encoding="utf-8")
+    (tmp_path / "Demographics.csv").write_text(
+        "Feature,Rank,Cohort A,CURIE,Synonyms\nAge,2,age,C:1,Years\n", encoding="utf-8"
+    )
     result = load_cdm_mappings(tmp_path)
 
     assert result["Feature"].tolist() == ["UPDRS", "Age"]

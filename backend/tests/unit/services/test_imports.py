@@ -157,8 +157,12 @@ async def test_process_zip_rejects_archives_without_csv_files(
         method.assert_not_called()
 
 
-async def test_process_zip_rejects_invalid_archive(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
-    prepared = PreparedImport(filename="measurements.zip", contents=b"invalid archive", upload_type=UploadType.BIOMARKERS)
+async def test_process_zip_rejects_invalid_archive(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock]
+):
+    prepared = PreparedImport(
+        filename="measurements.zip", contents=b"invalid archive", upload_type=UploadType.BIOMARKERS
+    )
 
     with pytest.raises(ImportValidationError, match="not a valid ZIP archive"):
         await service.process(prepared)
@@ -167,7 +171,9 @@ async def test_process_zip_rejects_invalid_archive(service: ImportService, impor
         method.assert_not_called()
 
 
-async def test_process_rejects_unsupported_file_type(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+async def test_process_rejects_unsupported_file_type(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock]
+):
     prepared = PreparedImport(filename="Age.xlsx", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)
 
     with pytest.raises(ImportValidationError, match="Unsupported file type"):
@@ -177,7 +183,9 @@ async def test_process_rejects_unsupported_file_type(service: ImportService, imp
         method.assert_not_called()
 
 
-async def test_process_rejects_unsupported_upload_type(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+async def test_process_rejects_unsupported_upload_type(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock]
+):
     prepared = PreparedImport(filename="Age.csv", contents=CSV_CONTENTS, upload_type=cast(UploadType, "unsupported"))
 
     with pytest.raises(ValueError, match="Unsupported upload type"):
@@ -187,7 +195,9 @@ async def test_process_rejects_unsupported_upload_type(service: ImportService, i
         method.assert_not_called()
 
 
-async def test_process_propagates_repository_errors(service: ImportService, import_methods: dict[UploadType, AsyncMock]):
+async def test_process_propagates_repository_errors(
+    service: ImportService, import_methods: dict[UploadType, AsyncMock]
+):
     method = import_methods[UploadType.BIOMARKERS]
     method.side_effect = ValueError("Invalid measurement")
     prepared = prepare_import(filename="Age.csv", contents=CSV_CONTENTS, upload_type=UploadType.BIOMARKERS)

@@ -112,7 +112,9 @@ async def test_get_distribution_aggregates_and_filters_cohorts(
     assert await repository.get_distribution([]) == []
 
 
-async def test_import_counts_updates_existing_records(repository: CohortRaceRepository, db_session: AsyncSession) -> None:
+async def test_import_counts_updates_existing_records(
+    repository: CohortRaceRepository, db_session: AsyncSession
+) -> None:
     original = CSV_HEADER + (b"Study A,White,6,10,2,1\nStudy A,Asian,4,11,1,1\nStudy B,White,2,7,1,2\n")
     updated = CSV_HEADER + (b"Study A,White,3,9,3,2\nStudy B,Black or African American,1,7,0,3\n")
     await repository.import_counts(original)
@@ -154,9 +156,14 @@ async def test_import_counts_handles_header_only_csv(repository: CohortRaceRepos
 
 @pytest.mark.parametrize(
     ("contents", "message"),
-    [(b"", "cohort race CSV is empty"), (b"cohort,race,selected_count\nStudy A,White,5\n", "missing required columns")],
+    [
+        (b"", "cohort race CSV is empty"),
+        (b"cohort,race,selected_count\nStudy A,White,5\n", "missing required columns"),
+    ],
 )
-async def test_import_counts_rejects_invalid_csv(repository: CohortRaceRepository, contents: bytes, message: str) -> None:
+async def test_import_counts_rejects_invalid_csv(
+    repository: CohortRaceRepository, contents: bytes, message: str
+) -> None:
     with pytest.raises(ValueError, match=message):
         await repository.import_counts(contents)
 
@@ -204,7 +211,9 @@ async def test_import_counts_rejects_duplicate_cohort_race_pairs(
     assert await RaceRepository(db_session).get_all() == []
 
 
-async def test_import_counts_rolls_back_unknown_cohorts(repository: CohortRaceRepository, db_session: AsyncSession) -> None:
+async def test_import_counts_rolls_back_unknown_cohorts(
+    repository: CohortRaceRepository, db_session: AsyncSession
+) -> None:
     await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
@@ -225,7 +234,9 @@ async def test_import_counts_rolls_back_unknown_cohorts(repository: CohortRaceRe
     ]
 
 
-async def test_import_counts_rolls_back_database_errors(repository: CohortRaceRepository, db_session: AsyncSession) -> None:
+async def test_import_counts_rolls_back_database_errors(
+    repository: CohortRaceRepository, db_session: AsyncSession
+) -> None:
     await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
@@ -323,7 +334,9 @@ async def test_database_enforces_foreign_keys(
     assert await repository.get_distribution() == []
 
 
-async def test_deleting_cohort_cascades_to_race_counts(repository: CohortRaceRepository, db_session: AsyncSession) -> None:
+async def test_deleting_cohort_cascades_to_race_counts(
+    repository: CohortRaceRepository, db_session: AsyncSession
+) -> None:
     await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,0,0\n" + b"Study B,White,2,7,0,0\n")
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()

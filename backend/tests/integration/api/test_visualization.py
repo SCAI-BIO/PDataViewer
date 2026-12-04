@@ -45,7 +45,9 @@ async def test_get_chord_diagram_returns_empty_results(client: AsyncClient) -> N
 
 
 @pytest.mark.parametrize("modality", ["Clinical", " Clinical "])
-async def test_get_chord_diagram_returns_unique_nodes_and_links(client: AsyncClient, seeded_cdm: None, modality: str) -> None:
+async def test_get_chord_diagram_returns_unique_nodes_and_links(
+    client: AsyncClient, seeded_cdm: None, modality: str
+) -> None:
     response = await client.get(CHORDS_ENDPOINT, params={"modality": modality})
 
     assert response.status_code == 200

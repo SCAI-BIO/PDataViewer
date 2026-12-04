@@ -93,7 +93,8 @@ async def test_rank_cohorts_rejects_empty_requests(repository: AnalyticsReposito
 
 
 @pytest.mark.parametrize(
-    ("variables", "message"), [(["Unknown"], "database: Unknown"), (["Age", "Unknown", "age_a"], "database: Unknown, age_a")]
+    ("variables", "message"),
+    [(["Unknown"], "database: Unknown"), (["Age", "Unknown", "age_a"], "database: Unknown, age_a")],
 )
 async def test_rank_cohorts_rejects_unknown_cdm_variables(
     repository: AnalyticsRepository, seeded_rankings: None, variables: list[str], message: str
