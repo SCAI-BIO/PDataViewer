@@ -59,7 +59,7 @@ class ConceptRepository(BaseRepository):
     ) -> None:
         """Import one CDM modality and its cohort mappings."""
         modality = required_string(modality, field_name="modality")
-        dataframe = read_csv_bytes(csv_data, source_name=f"{modality} CDM CSV")
+        dataframe = read_csv_bytes(csv_data, source_name=f"{modality} CDM CSV", dtype=str)
         require_columns(dataframe, {"Feature"}, source_name=f"{modality} CDM CSV")
         ignored_columns = set(DEFAULT_IGNORED_CDM_COLUMNS if columns_to_ignore is None else columns_to_ignore)
 

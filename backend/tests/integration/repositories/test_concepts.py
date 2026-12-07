@@ -99,6 +99,20 @@ async def test_import_cdm_persists_concepts_and_mappings(
         assert await verification_repository.get_variable_names(ConceptSource.COHORT) == ["Age", "Motor A", "Motor B"]
 
 
+async def test_import_cdm_preserves_numeric_looking_identifiers(
+    repository: ConceptRepository, db_session: AsyncSession, cohort_ids: dict[str, int]
+) -> None:
+    contents = b"Feature,Study A,Study B\n007,00123,\n7,123,0042\n"
+
+    await repository.import_cdm(contents, modality="Clinical")
+
+    assert sorted(await read_mappings(db_session)) == [
+        ("007", "Study A", "00123", "Clinical"),
+        ("7", "Study A", "123", "Clinical"),
+        ("7", "Study B", "0042", "Clinical"),
+    ]
+
+
 async def test_import_cdm_handles_missing_and_duplicate_mapping_values(
     repository: ConceptRepository, db_session: AsyncSession, cohort_ids: dict[str, int]
 ) -> None:
