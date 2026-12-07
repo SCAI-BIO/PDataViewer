@@ -76,7 +76,9 @@ def load_cdm_mappings(cdm_directory: Path) -> pd.DataFrame:
         raise FileNotFoundError(f"No CDM CSV files found in {cdm_directory}")
 
     dataframes = [
-        pd.read_csv(cdm_file, na_values=[MISSING_TOTAL_SCORE]).drop(columns=IGNORED_CDM_COLUMNS, errors="ignore")
+        pd.read_csv(cdm_file, dtype=str, na_values=[MISSING_TOTAL_SCORE]).drop(
+            columns=IGNORED_CDM_COLUMNS, errors="ignore"
+        )
         for cdm_file in cdm_files
     ]
 

@@ -72,6 +72,13 @@ def test_load_cdm_mappings_combines_files_and_normalizes_missing_values(tmp_path
     assert result.loc[1, "Cohort A"] == "age"
 
 
+def test_load_cdm_mappings_preserves_numeric_looking_identifiers(tmp_path):
+    (tmp_path / "Clinical.csv").write_text("Feature,Rank,Study A\n007,2,00123\n7,2,123\n", encoding="utf-8")
+    result = load_cdm_mappings(tmp_path)
+
+    assert list(zip(result["Feature"], result["Study A"], strict=True)) == [("007", "00123"), ("7", "123")]
+
+
 def test_load_cdm_mappings_rejects_empty_directories(tmp_path):
     with pytest.raises(FileNotFoundError, match="No CDM CSV files"):
         load_cdm_mappings(tmp_path)
