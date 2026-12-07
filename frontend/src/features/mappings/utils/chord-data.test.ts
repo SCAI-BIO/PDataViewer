@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { prepareChordData } from "./chord-data";
-import type { ChordDiagramData } from "../types";
+import type { ChordDiagramData, ChordNode } from "../types";
+
+function makeNode(group: string, name: string): ChordNode {
+  return { group, name };
+}
 
 describe("prepareChordData", () => {
   it("resolves a connection between two cohorts", () => {
@@ -10,7 +14,12 @@ describe("prepareChordData", () => {
         { name: "Age", group: "PPMI" },
         { name: "Age at enrollment", group: "BioFIND" },
       ],
-      links: [{ source: "Age", target: "Age at enrollment" }],
+      links: [
+        {
+          source: makeNode("PPMI", "Age"),
+          target: makeNode("BioFIND", "Age at enrollment"),
+        },
+      ],
     };
 
     const result = prepareChordData(data);
@@ -21,14 +30,19 @@ describe("prepareChordData", () => {
     expect(result.diagnostics.unlinkedNodes).toBe(0);
   });
 
-  it("resolves the only eligible cross-cohort pair", () => {
+  it("resolves the requested cohort when node labels repeat", () => {
     const data: ChordDiagramData = {
       nodes: [
         { name: "Age", group: "PPMI" },
         { name: "Age", group: "BioFIND" },
         { name: "Enrollment age", group: "PPMI" },
       ],
-      links: [{ source: "Age", target: "Enrollment age" }],
+      links: [
+        {
+          source: makeNode("BioFIND", "Age"),
+          target: makeNode("PPMI", "Enrollment age"),
+        },
+      ],
     };
 
     const result = prepareChordData(data);
@@ -50,49 +64,39 @@ describe("prepareChordData", () => {
     );
   });
 
-  it("expands mappings across every matching cohort pair", () => {
-    const data: ChordDiagramData = {
-      nodes: [
-        { name: "Age", group: "PPMI" },
-        { name: "Age", group: "BioFIND" },
-        { name: "Age at baseline", group: "PPMI" },
-        { name: "Age at baseline", group: "PDBP" },
-      ],
-      links: [{ source: "Age", target: "Age at baseline" }],
-    };
+  it("keeps identically named variables on separate mappings", () => {
+    const a = makeNode("Study A", "age");
+    const b = makeNode("Study B", "age");
+    const c = makeNode("Study C", "age");
+    const d = makeNode("Study D", "onset_age");
 
-    const result = prepareChordData(data);
-    const links = result.chunks.flatMap((chunk) => chunk.links);
-
-    const expected = [
-      [
-        ["PPMI", "Age"],
-        ["PDBP", "Age at baseline"],
-      ],
-      [
-        ["BioFIND", "Age"],
-        ["PPMI", "Age at baseline"],
-      ],
-      [
-        ["BioFIND", "Age"],
-        ["PDBP", "Age at baseline"],
-      ],
-    ];
-
-    const expectedPairs = expected.map(([source, target]) =>
-      JSON.stringify(
-        [JSON.stringify(source), JSON.stringify(target)].toSorted(),
-      ),
+    const result = prepareChordData(
+      {
+        nodes: [a, b, c, d],
+        links: [
+          { source: a, target: b },
+          { source: c, target: d },
+        ],
+      },
+      2,
     );
 
-    const actualPairs = links.map(({ sourceId, targetId }) =>
-      JSON.stringify([sourceId, targetId].toSorted()),
-    );
-
-    expect(actualPairs.toSorted()).toEqual(expectedPairs.toSorted());
-
+    expect(result.chunks.map((chunk) => chunk.links)).toEqual([
+      [
+        {
+          sourceId: JSON.stringify(["Study A", "age"]),
+          targetId: JSON.stringify(["Study B", "age"]),
+        },
+      ],
+      [
+        {
+          sourceId: JSON.stringify(["Study C", "age"]),
+          targetId: JSON.stringify(["Study D", "onset_age"]),
+        },
+      ],
+    ]);
     expect(result.diagnostics.unresolvedLinks).toBe(0);
-    expect(result.diagnostics.unlinkedNodes).toBe(0);
+    expect(result.diagnostics.oversizedComponents).toBe(0);
   });
 
   it("does not confuse composite keys containing separators", () => {
@@ -123,9 +127,9 @@ describe("prepareChordData", () => {
         { name: "Unlinked", group: "C" },
       ],
       links: [
-        { source: "A1", target: "B1" },
-        { source: "B1", target: "A2" },
-        { source: "A2", target: "B2" },
+        { source: makeNode("A", "A1"), target: makeNode("B", "B1") },
+        { source: makeNode("B", "B1"), target: makeNode("A", "A2") },
+        { source: makeNode("A", "A2"), target: makeNode("B", "B2") },
       ],
     };
 
@@ -151,8 +155,8 @@ describe("prepareChordData", () => {
         { name: "B2", group: "B" },
       ],
       links: [
-        { source: "A1", target: "B1" },
-        { source: "A2", target: "B2" },
+        { source: makeNode("A", "A1"), target: makeNode("B", "B1") },
+        { source: makeNode("A", "A2"), target: makeNode("B", "B2") },
       ],
     };
 
@@ -172,8 +176,14 @@ describe("prepareChordData", () => {
         { name: "Enrollment age", group: "BioFIND" },
       ],
       links: [
-        { source: "Age", target: "Enrollment age" },
-        { source: "Enrollment age", target: "Age" },
+        {
+          source: makeNode("PPMI", "Age"),
+          target: makeNode("BioFIND", "Enrollment age"),
+        },
+        {
+          source: makeNode("BioFIND", "Enrollment age"),
+          target: makeNode("PPMI", "Age"),
+        },
       ],
     };
 
@@ -193,8 +203,11 @@ describe("prepareChordData", () => {
         { name: "Score", group: "PPMI" },
       ],
       links: [
-        { source: "Age", target: "Score" },
-        { source: "Age", target: "Missing variable" },
+        { source: makeNode("PPMI", "Age"), target: makeNode("PPMI", "Score") },
+        {
+          source: makeNode("PPMI", "Age"),
+          target: makeNode("BioFIND", "Missing variable"),
+        },
       ],
     };
 
@@ -231,13 +244,18 @@ describe("prepareChordData", () => {
       Object.freeze({ name: "A", group: "BioFIND" }),
     ]);
 
-    const links = Object.freeze([Object.freeze({ source: "B", target: "A" })]);
+    const links = Object.freeze([
+      Object.freeze({
+        source: makeNode("PPMI", "B"),
+        target: makeNode("BioFIND", "A"),
+      }),
+    ]);
 
     prepareChordData({ nodes, links });
 
     expect(nodes[0]?.name).toBe("B");
     expect(nodes[1]?.name).toBe("A");
-    expect(links[0]?.source).toBe("B");
+    expect(links[0]?.source).toEqual(makeNode("PPMI", "B"));
   });
 
   it("rejects nodes with empty names or cohort identifiers", () => {
@@ -285,8 +303,14 @@ describe("prepareChordData", () => {
         { name: " Enrollment age ", group: " BioFIND " },
       ],
       links: [
-        { source: " Age ", target: " Enrollment age " },
-        { source: "Enrollment age", target: "Age" },
+        {
+          source: makeNode("PPMI", " Age "),
+          target: makeNode("BioFIND", " Enrollment age "),
+        },
+        {
+          source: makeNode("BioFIND", "Enrollment age"),
+          target: makeNode("PPMI", "Age"),
+        },
       ],
     };
 
@@ -332,12 +356,24 @@ describe("prepareChordData", () => {
         { name: "Enrollment age", group: "BioFIND" },
       ],
       links: [
-        { source: "", target: "Enrollment age" },
-        { source: "Age", target: "   " },
-        { source: "", target: "" },
-        { source: "Unknown source", target: "Enrollment age" },
-        { source: "Age", target: "Unknown target" },
-        { source: "Age", target: "Enrollment age" },
+        {
+          source: makeNode("PPMI", ""),
+          target: makeNode("BioFIND", "Enrollment age"),
+        },
+        { source: makeNode("PPMI", "Age"), target: makeNode("PPMI", "   ") },
+        { source: makeNode("PPMI", ""), target: makeNode("PPMI", "") },
+        {
+          source: makeNode("PPMI", "Unknown source"),
+          target: makeNode("BioFIND", "Enrollment age"),
+        },
+        {
+          source: makeNode("PPMI", "Age"),
+          target: makeNode("BioFIND", "Unknown target"),
+        },
+        {
+          source: makeNode("PPMI", "Age"),
+          target: makeNode("BioFIND", "Enrollment age"),
+        },
       ],
     };
 
@@ -362,7 +398,9 @@ describe("prepareChordData", () => {
         { name: "Age", group: "PPMI" },
         { name: "Age", group: "BioFIND" },
       ],
-      links: [{ source: "Age", target: "Age" }],
+      links: [
+        { source: makeNode("PPMI", "Age"), target: makeNode("BioFIND", "Age") },
+      ],
     };
 
     const result = prepareChordData(data);
@@ -390,9 +428,9 @@ describe("prepareChordData", () => {
         { name: "C1", group: "C" },
       ],
       links: [
-        { source: "A1", target: "B1" },
-        { source: "B1", target: "C1" },
-        { source: "C1", target: "A1" },
+        { source: makeNode("A", "A1"), target: makeNode("B", "B1") },
+        { source: makeNode("B", "B1"), target: makeNode("C", "C1") },
+        { source: makeNode("C", "C1"), target: makeNode("A", "A1") },
       ],
     };
 
@@ -441,8 +479,8 @@ describe("prepareChordData", () => {
         { name: "Isolated", group: "C" },
       ],
       links: [
-        { source: "A1", target: "B1" },
-        { source: "A2", target: "B2" },
+        { source: makeNode("A", "A1"), target: makeNode("B", "B1") },
+        { source: makeNode("A", "A2"), target: makeNode("B", "B2") },
       ],
     };
 
@@ -477,7 +515,9 @@ describe("prepareChordData", () => {
         { name: "", group: "PPMI" },
         { name: "Age", group: "" },
       ],
-      links: [{ source: "Age", target: "Score" }],
+      links: [
+        { source: makeNode("PPMI", "Age"), target: makeNode("PPMI", "Score") },
+      ],
     };
 
     const result = prepareChordData(data);

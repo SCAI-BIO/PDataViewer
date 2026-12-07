@@ -57,7 +57,7 @@ async def test_get_chord_diagram_returns_unique_nodes_and_links(
     assert set(data) == {"nodes", "links"}
 
     nodes = sorted(data["nodes"], key=lambda node: (node["group"], node["name"]))
-    links = sorted(data["links"], key=lambda link: (link["source"], link["target"]))
+    links = sorted(data["links"], key=lambda link: (link["source"]["group"], link["source"]["name"]))
 
     assert nodes == [
         {"name": "age_a", "group": "Study A"},
@@ -68,9 +68,9 @@ async def test_get_chord_diagram_returns_unique_nodes_and_links(
     ]
 
     assert links == [
-        {"source": "age_a", "target": "age_b"},
-        {"source": "age_b", "target": "alternate_age_a"},
-        {"source": "score_b", "target": "score_c"},
+        {"source": {"name": "age_a", "group": "Study A"}, "target": {"name": "age_b", "group": "Study B"}},
+        {"source": {"name": "alternate_age_a", "group": "Study A"}, "target": {"name": "age_b", "group": "Study B"}},
+        {"source": {"name": "score_b", "group": "Study B"}, "target": {"name": "score_c", "group": "Study C"}},
     ]
 
 
@@ -87,7 +87,9 @@ async def test_get_chord_diagram_filters_by_modality(client: AsyncClient, seeded
 
     assert nodes == [{"name": "other_a", "group": "Study A"}, {"name": "other_c", "group": "Study C"}]
 
-    assert data["links"] == [{"source": "other_a", "target": "other_c"}]
+    assert data["links"] == [
+        {"source": {"name": "other_a", "group": "Study A"}, "target": {"name": "other_c", "group": "Study C"}}
+    ]
 
 
 @pytest.mark.parametrize("modality", ["Unknown", "Single cohort"])

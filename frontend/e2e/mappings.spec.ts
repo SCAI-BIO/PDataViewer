@@ -59,16 +59,13 @@ function createPaginatedMappings(): ChordDiagramData {
     const number = String(index + 1).padStart(2, "0");
 
     return {
-      source: `Variable A ${number}`,
-      target: `Variable B ${number}`,
+      source: { name: `Variable A ${number}`, group: "Study A" },
+      target: { name: `Variable B ${number}`, group: "Study B" },
     };
   });
 
   return {
-    nodes: links.flatMap(({ source, target }) => [
-      { name: source, group: "Study A" },
-      { name: target, group: "Study B" },
-    ]),
+    nodes: links.flatMap(({ source, target }) => [source, target]),
     links,
   };
 }

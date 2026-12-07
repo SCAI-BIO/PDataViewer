@@ -13,8 +13,11 @@ def chord_nodes(data: ChordDiagramData) -> list[tuple[str, str]]:
     return sorted((node["group"], node["name"]) for node in data["nodes"])
 
 
-def chord_links(data: ChordDiagramData) -> list[tuple[str, str]]:
-    return sorted((link["source"], link["target"]) for link in data["links"])
+def chord_links(data: ChordDiagramData) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+    return sorted(
+        ((link["source"]["group"], link["source"]["name"]), (link["target"]["group"], link["target"]["name"]))
+        for link in data["links"]
+    )
 
 
 @pytest_asyncio.fixture
@@ -136,12 +139,16 @@ async def test_get_chord_diagram_builds_unique_cross_cohort_links(
         ("Study C", "score_c"),
     ]
 
-    assert chord_links(result) == [("age_a", "age_b"), ("age_b", "alternate_age_a"), ("score_b", "score_c")]
+    assert chord_links(result) == [
+        (("Study A", "age_a"), ("Study B", "age_b")),
+        (("Study A", "alternate_age_a"), ("Study B", "age_b")),
+        (("Study B", "score_b"), ("Study C", "score_c")),
+    ]
 
     demographics = await repository.get_chord_diagram("Demographics")
 
     assert chord_nodes(demographics) == [("Study A", "other_a"), ("Study C", "other_c")]
-    assert chord_links(demographics) == [("other_a", "other_c")]
+    assert chord_links(demographics) == [(("Study A", "other_a"), ("Study C", "other_c"))]
     assert await repository.get_chord_diagram("Unknown") == {"nodes": [], "links": []}
 
 
@@ -173,7 +180,7 @@ async def test_analytics_normalizes_and_filters_legacy_mappings(
     result = await repository.get_chord_diagram("Clinical")
 
     assert chord_nodes(result) == [("Study A", "age_a"), ("Study B", "age_b")]
-    assert chord_links(result) == [("age_a", "age_b")]
+    assert chord_links(result) == [(("Study A", "age_a"), ("Study B", "age_b"))]
 
     ranking = await repository.rank_cohorts(["Age"])
 
@@ -183,13 +190,16 @@ async def test_analytics_normalizes_and_filters_legacy_mappings(
     ]
 
 
-@pytest.mark.xfail(
-    reason="Chord links use variable names instead of cohort-specific identifiers", strict=True, raises=AssertionError
-)
 async def test_get_chord_diagram_preserves_links_between_identically_named_variables(
     repository: AnalyticsRepository, concept_repository: ConceptRepository
 ) -> None:
-    await concept_repository.import_cdm(b"Feature,Study A,Study B\nAge,age,age\n", modality="Demographics")
+    await concept_repository.import_cdm(
+        b"Feature,Study A,Study B,Study C,Study D\nAge,age,age,,\nAge at diagnosis,,,age,onset_age\n",
+        modality="Demographics",
+    )
     result = await repository.get_chord_diagram("Demographics")
 
-    assert len(result["links"]) == 1
+    assert chord_links(result) == [
+        (("Study A", "age"), ("Study B", "age")),
+        (("Study C", "age"), ("Study D", "onset_age")),
+    ]

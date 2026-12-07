@@ -1,6 +1,7 @@
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import combinations
+from typing import NamedTuple
 
 import pandas as pd
 from sqlalchemy import func, select
@@ -14,7 +15,15 @@ from pdataviewer.database.repositories.base import BaseRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.typeddicts import ChordDiagramData, ChordLink, ChordNode
 
-type StudyVariable = tuple[str, str]
+
+class StudyVariable(NamedTuple):
+    group: str
+    name: str
+
+    def as_node(self) -> ChordNode:
+        return ChordNode(group=self.group, name=self.name)
+
+
 type VariablesByCdm = dict[str, list[StudyVariable]]
 
 
@@ -53,7 +62,7 @@ def _group_variables_by_cdm(rows: Iterable[RowMapping]) -> VariablesByCdm:
         if not cdm_variable or not cohort_variable or not cohort:
             continue
 
-        study_variable = (cohort_variable, cohort)
+        study_variable = StudyVariable(group=cohort, name=cohort_variable)
 
         if study_variable in seen_by_cdm[cdm_variable]:
             continue
@@ -68,47 +77,41 @@ def _add_chord_nodes(
     study_variables: list[StudyVariable], seen_nodes: set[StudyVariable], nodes: list[ChordNode]
 ) -> None:
     """Add previously unseen cohort-variable nodes."""
-    for variable, cohort in study_variables:
-        node_key = (variable, cohort)
-
-        if node_key in seen_nodes:
+    for node in study_variables:
+        if node in seen_nodes:
             continue
 
-        seen_nodes.add(node_key)
-        nodes.append(ChordNode(name=variable, group=cohort))
+        seen_nodes.add(node)
+        nodes.append(node.as_node())
 
 
 def _add_chord_links(
-    study_variables: list[StudyVariable], seen_links: set[tuple[str, str]], links: list[ChordLink]
+    study_variables: list[StudyVariable], seen_links: set[tuple[StudyVariable, StudyVariable]], links: list[ChordLink]
 ) -> None:
-    """Add unique links between variables from different cohorts."""
+    """Add each undirected pair of mapped cohort variables once."""
     for left, right in combinations(study_variables, 2):
-        left_variable, left_cohort = left
-        right_variable, right_cohort = right
-
-        if left_cohort == right_cohort:
+        if left.group == right.group:
             continue
 
-        source, target = sorted((left_variable, right_variable))
-        link_key = (source, target)
-
-        if source == target or link_key in seen_links:
+        source, target = sorted((left, right))
+        pair = (source, target)
+        if pair in seen_links:
             continue
 
-        seen_links.add(link_key)
-        links.append(ChordLink(source=source, target=target))
+        seen_links.add(pair)
+        links.append(ChordLink(source=source.as_node(), target=target.as_node()))
 
 
 def _build_chord_data(variables_by_cdm: VariablesByCdm) -> ChordDiagramData:
     """Build deduplicated chord-diagram nodes and links."""
     seen_nodes: set[StudyVariable] = set()
-    seen_links: set[tuple[str, str]] = set()
+    seen_links: set[tuple[StudyVariable, StudyVariable]] = set()
 
     nodes: list[ChordNode] = []
     links: list[ChordLink] = []
 
     for study_variables in variables_by_cdm.values():
-        represented_cohorts = {cohort for _, cohort in study_variables}
+        represented_cohorts = {node.group for node in study_variables}
 
         if len(represented_cohorts) < 2:
             continue

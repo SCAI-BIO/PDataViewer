@@ -66,15 +66,18 @@ function findDiagram() {
 
 function createMultiPageGraph(): ChordDiagramData {
   const links = Array.from({ length: 21 }, (_, index) => ({
-    source: `Source ${String(index).padStart(2, "0")}`,
-    target: `Target ${String(index).padStart(2, "0")}`,
+    source: {
+      name: `Source ${String(index).padStart(2, "0")}`,
+      group: "Study A",
+    },
+    target: {
+      name: `Target ${String(index).padStart(2, "0")}`,
+      group: "Study B",
+    },
   }));
 
   return {
-    nodes: links.flatMap(({ source, target }) => [
-      { name: source, group: "Study A" },
-      { name: target, group: "Study B" },
-    ]),
+    nodes: links.flatMap(({ source, target }) => [source, target]),
     links,
   };
 }

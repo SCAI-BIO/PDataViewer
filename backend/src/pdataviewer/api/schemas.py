@@ -52,10 +52,10 @@ class ChordNode(APIModel):
 
 
 class ChordLink(APIModel):
-    """One connection between two chord-diagram nodes."""
+    """An undirected connection between two cohort-specific variables."""
 
-    source: str
-    target: str
+    source: ChordNode
+    target: ChordNode
 
 
 class ChordDiagramData(APIModel):
