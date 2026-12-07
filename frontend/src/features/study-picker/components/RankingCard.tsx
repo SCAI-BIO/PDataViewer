@@ -39,7 +39,7 @@ export function RankingCard({ row }: RankingCardProps) {
         </p>
       </div>
 
-      {row.missing ? (
+      {row.missing.length > 0 ? (
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             Missing variables
@@ -50,9 +50,11 @@ export function RankingCard({ row }: RankingCardProps) {
           </summary>
 
           <div className="border-t px-4 py-3">
-            <p className="min-w-0 whitespace-normal wrap-anywhere text-sm leading-relaxed text-muted-foreground">
-              {row.missing}
-            </p>
+            <ul className="min-w-0 whitespace-normal wrap-anywhere text-sm leading-relaxed text-muted-foreground">
+              {row.missing.map((variable) => (
+                <li key={variable}>{variable}</li>
+              ))}
+            </ul>
           </div>
         </details>
       ) : (

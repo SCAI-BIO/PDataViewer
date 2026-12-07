@@ -69,9 +69,9 @@ async def test_rank_cohorts_returns_ordered_results(client: AsyncClient, seeded_
     assert response.status_code == 200
 
     assert response.json() == [
-        {"cohort": "Study B", "found": "3/3 (100.0%)", "missing": ""},
-        {"cohort": "Study A", "found": "2/3 (66.67%)", "missing": "Score"},
-        {"cohort": "Study C", "found": "2/3 (66.67%)", "missing": "MoCA"},
+        {"cohort": "Study B", "found": "3/3 (100.0%)", "missing": []},
+        {"cohort": "Study A", "found": "2/3 (66.67%)", "missing": ["Score"]},
+        {"cohort": "Study C", "found": "2/3 (66.67%)", "missing": ["MoCA"]},
     ]
 
 
@@ -81,9 +81,29 @@ async def test_rank_cohorts_normalizes_requested_variables(client: AsyncClient, 
     assert response.status_code == 200
 
     assert response.json() == [
-        {"cohort": "Study B", "found": "3/4 (75.0%)", "missing": "Unmapped"},
-        {"cohort": "Study A", "found": "2/4 (50.0%)", "missing": "Score, Unmapped"},
-        {"cohort": "Study C", "found": "2/4 (50.0%)", "missing": "MoCA, Unmapped"},
+        {"cohort": "Study B", "found": "3/4 (75.0%)", "missing": ["Unmapped"]},
+        {"cohort": "Study A", "found": "2/4 (50.0%)", "missing": ["Score", "Unmapped"]},
+        {"cohort": "Study C", "found": "2/4 (50.0%)", "missing": ["MoCA", "Unmapped"]},
+    ]
+
+
+async def test_rank_cohorts_preserves_commas_in_missing_variable_names(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    db_session.add_all([Cohort(name="OPDC", color="#111111"), Cohort(name="PPMI", color="#222222")])
+    await db_session.commit()
+    variable = "MDS-UPDRS - Get Out of Bed, Car, or Deep Chair"
+    repository = ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    await repository.import_cdm(
+        f'Feature,OPDC,PPMI\nAge,age,age\n"{variable}",,visit_item\n'.encode(), modality="Clinical"
+    )
+
+    response = await client.post(RANK_ENDPOINT, json=["Age", variable])
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"cohort": "PPMI", "found": "2/2 (100.0%)", "missing": []},
+        {"cohort": "OPDC", "found": "1/2 (50.0%)", "missing": [variable]},
     ]
 
 

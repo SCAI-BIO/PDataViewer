@@ -167,12 +167,12 @@ export const mockRankings = [
   {
     cohort: "Study A",
     found: "2/2 (100.0%)",
-    missing: "",
+    missing: [],
   },
   {
     cohort: "Study B",
     found: "1/2 (50.0%)",
-    missing: "Motor score",
+    missing: ["Motor score"],
   },
 ] satisfies RankedCohort[];
 
@@ -340,12 +340,12 @@ export const handlers = [
           {
             cohort: "Study A",
             found: "1/1 (100.0%)",
-            missing: "",
+            missing: [],
           },
           {
             cohort: "Study B",
             found: "1/1 (100.0%)",
-            missing: "",
+            missing: [],
           },
         ] satisfies RankedCohort[]);
 
@@ -354,7 +354,7 @@ export const handlers = [
           {
             cohort: "Study A",
             found: "1/1 (100.0%)",
-            missing: "",
+            missing: [],
           },
         ] satisfies RankedCohort[]);
 

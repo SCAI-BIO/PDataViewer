@@ -13,7 +13,7 @@ const submittedVariables = ["Age", "Motor score"];
 const sampleRow: RankingRow = {
   cohort: "Study A",
   found: "2/2 (100.0%)",
-  missing: "",
+  missing: [],
   rank: 1,
   color: "#2563eb",
   accessLink: "https://example.test/study-a",
@@ -34,7 +34,7 @@ describe("prepareRankingRows", () => {
       {
         cohort: "Study B",
         found: "1/2 (50.0%)",
-        missing: "Motor score",
+        missing: ["Motor score"],
         rank: 2,
         color: "#059669",
         accessLink: null,
@@ -61,7 +61,7 @@ describe("prepareRankingRows", () => {
         {
           cohort: "Unknown study",
           found: "1/1 (100.0%)",
-          missing: "",
+          missing: [],
         },
       ],
       mockMetadata,
@@ -72,7 +72,7 @@ describe("prepareRankingRows", () => {
       {
         cohort: "Unknown study",
         found: "1/1 (100.0%)",
-        missing: "",
+        missing: [],
         rank: 1,
         color: null,
         accessLink: null,
@@ -99,22 +99,22 @@ describe("prepareRankingRows", () => {
 
   it.each([
     {
-      missing: "",
+      missing: [],
       found: "3/3 (100.0%)",
       expected: ["Age", "Motor score", "Sex"],
     },
     {
-      missing: "Motor score",
+      missing: ["Motor score"],
       found: "2/3 (66.67%)",
       expected: ["Age", "Sex"],
     },
     {
-      missing: "Age, Motor score, Sex",
+      missing: ["Age", "Motor score", "Sex"],
       found: "0/3 (0.0%)",
       expected: [],
     },
     {
-      missing: "  Motor score , , Motor score, Age  ",
+      missing: ["  Motor score ", "", "Motor score", "Age  "],
       found: "1/3 (33.33%)",
       expected: ["Sex"],
     },
@@ -137,6 +137,21 @@ describe("prepareRankingRows", () => {
     },
   );
 
+  it("links only available variables when a missing name contains commas", () => {
+    const variable = "MDS-UPDRS - Get Out of Bed, Car, or Deep Chair";
+    const [row] = prepareRankingRows(
+      [{ cohort: "OPDC", found: "1/2 (50.0%)", missing: [variable] }],
+      { OPDC: mockMetadata["Study A"] },
+      ["Age", variable],
+    );
+
+    expect(row.missing).toEqual([variable]);
+    expect(row.availableVariables).toEqual(["Age"]);
+    expect(getLongitudinalHref(row)).toBe(
+      "/plot-longitudinal?cohort=OPDC&variables=Age",
+    );
+  });
+
   it("returns no rows for empty ranking results", () => {
     expect(prepareRankingRows([], mockMetadata, submittedVariables)).toEqual(
       [],
@@ -153,7 +168,7 @@ describe("prepareRankingRows", () => {
     const ranking = Object.freeze({
       cohort: "Study A",
       found: "1/2 (50.0%)",
-      missing: "Motor score",
+      missing: ["Motor score"],
     });
 
     const rankings = Object.freeze([ranking]);
@@ -175,7 +190,7 @@ describe("prepareRankingRows", () => {
       {
         cohort: "Study A",
         found: "1/2 (50.0%)",
-        missing: "Motor score",
+        missing: ["Motor score"],
       },
     ]);
 

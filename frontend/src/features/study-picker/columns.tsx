@@ -54,10 +54,12 @@ export const rankingColumns = columnHelper.columns([
     cell: ({ getValue }) => {
       const missing = getValue();
 
-      return missing ? (
-        <span className="block min-w-0 max-w-full whitespace-normal wrap-anywhere text-sm loading-relaxed">
-          {missing}
-        </span>
+      return missing.length > 0 ? (
+        <ul className="min-w-0 max-w-full whitespace-normal wrap-anywhere text-sm leading-relaxed">
+          {missing.map((variable) => (
+            <li key={variable}>{variable}</li>
+          ))}
+        </ul>
       ) : (
         <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 className="size-4" aria-hidden="true" />

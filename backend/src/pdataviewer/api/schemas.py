@@ -70,7 +70,7 @@ class RankedCohort(APIModel):
 
     cohort: str
     found: str
-    missing: str
+    missing: list[str]
 
 
 class RaceDistributionData(APIModel):

@@ -62,9 +62,9 @@ async def test_rank_cohorts_calculates_coverage_and_sorts_results(
     assert result.columns.tolist() == ["cohort", "found", "missing"]
 
     assert result.to_dict(orient="records") == [
-        {"cohort": "Study B", "found": "3/3 (100.0%)", "missing": ""},
-        {"cohort": "Study A", "found": "2/3 (66.67%)", "missing": "Score"},
-        {"cohort": "Study C", "found": "2/3 (66.67%)", "missing": "MoCA"},
+        {"cohort": "Study B", "found": "3/3 (100.0%)", "missing": []},
+        {"cohort": "Study A", "found": "2/3 (66.67%)", "missing": ["Score"]},
+        {"cohort": "Study C", "found": "2/3 (66.67%)", "missing": ["MoCA"]},
     ]
 
 
@@ -74,9 +74,9 @@ async def test_rank_cohorts_preserves_requested_missing_variable_order(
     result = await repository.rank_cohorts(["Score", "Unmapped", "MoCA", "Age"])
 
     assert result.to_dict(orient="records") == [
-        {"cohort": "Study B", "found": "3/4 (75.0%)", "missing": "Unmapped"},
-        {"cohort": "Study A", "found": "2/4 (50.0%)", "missing": "Score, Unmapped"},
-        {"cohort": "Study C", "found": "2/4 (50.0%)", "missing": "Unmapped, MoCA"},
+        {"cohort": "Study B", "found": "3/4 (75.0%)", "missing": ["Unmapped"]},
+        {"cohort": "Study A", "found": "2/4 (50.0%)", "missing": ["Score", "Unmapped"]},
+        {"cohort": "Study C", "found": "2/4 (50.0%)", "missing": ["Unmapped", "MoCA"]},
     ]
 
 
@@ -185,8 +185,8 @@ async def test_analytics_normalizes_and_filters_legacy_mappings(
     ranking = await repository.rank_cohorts(["Age"])
 
     assert ranking.to_dict(orient="records") == [
-        {"cohort": "Study A", "found": "1/1 (100.0%)", "missing": ""},
-        {"cohort": "Study B", "found": "1/1 (100.0%)", "missing": ""},
+        {"cohort": "Study A", "found": "1/1 (100.0%)", "missing": []},
+        {"cohort": "Study B", "found": "1/1 (100.0%)", "missing": []},
     ]
 
 
