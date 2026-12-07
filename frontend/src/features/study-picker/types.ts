@@ -1,5 +1,5 @@
 export interface RankedCohort {
   readonly cohort: string;
   readonly found: string;
-  readonly missing: string;
+  readonly missing: readonly string[];
 }

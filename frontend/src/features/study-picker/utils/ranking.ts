@@ -19,10 +19,7 @@ export function prepareRankingRows(
     const cohortMetadata = metadata[ranking.cohort];
 
     const missingVariables = new Set(
-      ranking.missing
-        .split(", ")
-        .map((variable) => variable.trim())
-        .filter(Boolean),
+      ranking.missing.map((variable) => variable.trim()),
     );
 
     return {

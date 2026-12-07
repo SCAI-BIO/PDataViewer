@@ -180,7 +180,7 @@ class AnalyticsRepository(BaseRepository):
             found_by_cohort[cohort_name].add(variable)
 
         total_variables = len(requested_variables)
-        rows: list[tuple[int, str, dict[str, str]]] = []
+        rows: list[tuple[int, str, dict[str, str | list[str]]]] = []
 
         for cohort in await self.cohort_repository.get_all():
             found_variables = found_by_cohort.get(cohort.name, set())
@@ -199,7 +199,7 @@ class AnalyticsRepository(BaseRepository):
                     {
                         "cohort": cohort.name,
                         "found": (f"{found_count}/{total_variables} ({percentage}%)"),
-                        "missing": ", ".join(missing_variables),
+                        "missing": missing_variables,
                     },
                 )
             )
