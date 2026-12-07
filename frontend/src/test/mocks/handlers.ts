@@ -106,8 +106,8 @@ export const mockChordData = {
   ],
   links: [
     {
-      source: "Age",
-      target: "Enrollment age",
+      source: { name: "Age", group: "Study A" },
+      target: { name: "Enrollment age", group: "Study B" },
     },
   ],
 } satisfies ChordDiagramData;

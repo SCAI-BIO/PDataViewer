@@ -7,8 +7,8 @@ export interface ChordNode {
 }
 
 export interface ChordLink {
-  readonly source: string;
-  readonly target: string;
+  readonly source: ChordNode;
+  readonly target: ChordNode;
 }
 
 export interface ChordDiagramData {

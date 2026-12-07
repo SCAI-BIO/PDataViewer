@@ -25,16 +25,13 @@ function setup() {
 
 function createMultiPageGraph(): ChordDiagramData {
   const links = Array.from({ length: 41 }, (_, index) => ({
-    source: `Source ${index}`,
-    target: `Target ${index}`,
+    source: { name: `Source ${index}`, group: "Study A" },
+    target: { name: `Target ${index}`, group: "Study B" },
   }));
 
   return {
     nodes: [
-      ...links.flatMap(({ source, target }) => [
-        { name: source, group: "Study A" },
-        { name: target, group: "Study B" },
-      ]),
+      ...links.flatMap(({ source, target }) => [source, target]),
       ...Array.from({ length: 40 }, (_, index) => ({
         name: `Isolated ${index}`,
         group: "Study C",

@@ -7,8 +7,8 @@ class ChordNode(TypedDict):
 
 
 class ChordLink(TypedDict):
-    source: str
-    target: str
+    source: ChordNode
+    target: ChordNode
 
 
 class ChordDiagramData(TypedDict):

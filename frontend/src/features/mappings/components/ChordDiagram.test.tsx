@@ -17,8 +17,14 @@ const [chunk] = prepareChordData({
   ],
   links: [
     ...mockChordData.links,
-    { source: "Age", target: "Baseline age" },
-    { source: "Motor score", target: "Enrollment age" },
+    {
+      source: mockChordData.nodes[0],
+      target: { name: "Baseline age", group: "Study C" },
+    },
+    {
+      source: { name: "Motor score", group: "Study A" },
+      target: mockChordData.nodes[1],
+    },
   ],
 }).chunks;
 
@@ -38,11 +44,12 @@ function createStarChunk(manyCohorts: boolean) {
         : "Study B",
   }));
 
+  const hub = { name: "Hub variable", group: "Study A" };
   const [prepared] = prepareChordData({
-    nodes: [{ name: "Hub variable", group: "Study A" }, ...leaves],
+    nodes: [hub, ...leaves],
     links: leaves.map((node) => ({
-      source: "Hub variable",
-      target: node.name,
+      source: hub,
+      target: node,
     })),
   }).chunks;
 

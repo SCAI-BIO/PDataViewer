@@ -29,7 +29,7 @@ export interface PreparedChordData {
 }
 
 function getNodeId(node: ChordNode): string {
-  return JSON.stringify([node.group, node.name]);
+  return JSON.stringify([node.group.trim(), node.name.trim()]);
 }
 
 function compareNodes(a: MappingNode, b: MappingNode): number {
@@ -39,12 +39,7 @@ function compareNodes(a: MappingNode, b: MappingNode): number {
 /**
  * Prepare API chord data for visualization.
  *
- * Mapping semantics match the original Angular ChordBuilder:
- *
- * For every name-based link, connect EVERY matching source
- * and target node belonging to different cohorts.
- *
- * Connections are deduplicated as undirected node pairs.
+ * Resolve each endpoint by cohort and variable, and deduplicate undirected pairs.
  * Connected components remain together when chunking.
  */
 export function prepareChordData(
@@ -61,7 +56,7 @@ export function prepareChordData(
   let unresolvedLinks = 0;
   let oversizedComponents = 0;
 
-  // 1. Identify each variable by name AND cohort.
+  // Identify each variable by name AND cohort.
   const nodeMap = new Map<string, MappingNode>();
 
   for (const rawNode of data.nodes) {
@@ -85,88 +80,39 @@ export function prepareChordData(
 
   const nodes = [...nodeMap.values()].toSorted(compareNodes);
 
-  const nodesByName = new Map<string, MappingNode[]>();
-
-  for (const node of nodes) {
-    const matches = nodesByName.get(node.name) ?? [];
-    matches.push(node);
-    nodesByName.set(node.name, matches);
-  }
-
-  // 2. Expand all name-based links across matching cohorts.
   const links: MappingLink[] = [];
-
-  const seenInputLinks = new Set<string>();
-  const seenResolvedLinks = new Set<string>();
-
+  const seenLinks = new Set<string>();
   const adjacency = new Map(
     nodes.map((node) => [node.id, new Set<string>()] as const),
   );
 
-  for (const rawLink of data.links) {
-    const sourceName = rawLink.source.trim();
-    const targetName = rawLink.target.trim();
+  for (const link of data.links) {
+    const source = nodeMap.get(getNodeId(link.source));
+    const target = nodeMap.get(getNodeId(link.target));
 
-    if (!sourceName || !targetName) {
+    if (!source || !target || source.group === target.group) {
       unresolvedLinks++;
       continue;
     }
 
-    // Mappings are undirected.
-    const inputKey = JSON.stringify([sourceName, targetName].toSorted());
-
-    if (seenInputLinks.has(inputKey)) {
+    const [sourceId, targetId] = [source.id, target.id].toSorted();
+    const pair = JSON.stringify([sourceId, targetId]);
+    if (seenLinks.has(pair)) {
       duplicateLinks++;
       continue;
     }
 
-    seenInputLinks.add(inputKey);
-
-    const sources = nodesByName.get(sourceName) ?? [];
-    const targets = nodesByName.get(targetName) ?? [];
-
-    let hasCrossCohortPair = false;
-
-    // Exact behavior of Angular's buildMatrix():
-    // expand every matching cross-cohort pair.
-    for (const source of sources) {
-      for (const target of targets) {
-        if (source.group === target.group) {
-          continue;
-        }
-
-        hasCrossCohortPair = true;
-
-        const [sourceId, targetId] = [source.id, target.id].toSorted();
-
-        const resolvedKey = JSON.stringify([sourceId, targetId]);
-
-        // Avoid duplicate undirected edges.
-        if (seenResolvedLinks.has(resolvedKey)) {
-          continue;
-        }
-
-        seenResolvedLinks.add(resolvedKey);
-
-        links.push({ sourceId, targetId });
-
-        adjacency.get(sourceId)?.add(targetId);
-        adjacency.get(targetId)?.add(sourceId);
-      }
-    }
-
-    // Only genuinely unresolvable input links are counted:
-    // missing endpoints or no cross-cohort pair.
-    if (!hasCrossCohortPair) {
-      unresolvedLinks++;
-    }
+    seenLinks.add(pair);
+    links.push({ sourceId, targetId });
+    adjacency.get(sourceId)?.add(targetId);
+    adjacency.get(targetId)?.add(sourceId);
   }
 
   const unlinkedNodes = nodes.filter(
     (node) => (adjacency.get(node.id)?.size ?? 0) === 0,
   ).length;
 
-  // 3. Find connected components using the expanded graph.
+  // Find connected components.
   const components: {
     nodes: MappingNode[];
     links: MappingLink[];
@@ -218,7 +164,7 @@ export function prepareChordData(
     }
   }
 
-  // 4. Pack complete components into diagram pages.
+  // Pack complete components into diagram pages.
   const chunks: ChordChunk[] = [];
 
   let currentNodes: MappingNode[] = [];
