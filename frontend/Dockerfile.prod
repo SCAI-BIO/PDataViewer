@@ -1,5 +1,5 @@
 # Stage 1: Build React/Vite.
-FROM node:26.14 AS build
+FROM node:26.15 AS build
 
 WORKDIR /app
 
@@ -11,11 +11,10 @@ COPY . .
 # Public frontend configuration is embedded at build time.
 ARG VITE_API_URL
 
-RUN test -n "$VITE_API_URL" || \
-    (echo "VITE_API_URL build argument is required" >&2; exit 1)
+RUN echo "VITE_API_URL=[$VITE_API_URL]" && \
+    test -n "$VITE_API_URL"
 
-RUN VITE_API_URL="$VITE_API_URL" \
-    npm run build
+RUN VITE_API_URL="$VITE_API_URL" npm run build
 
 # Stage 2: Serve static files with Nginx.
 FROM nginx:1.31.10-alpine AS runtime
