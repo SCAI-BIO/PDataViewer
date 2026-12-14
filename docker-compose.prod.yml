@@ -11,6 +11,8 @@ services:
       dockerfile: Dockerfile.prod
       args:
         VITE_API_URL: "${VITE_API_URL:?Set VITE_API_URL in .env}"
+    environment:
+      VITE_API_URL: "${VITE_API_URL:?Set VITE_API_URL in .env}"
     ports:
       - "5173:80"
     depends_on:
