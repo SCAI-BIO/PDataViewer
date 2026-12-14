@@ -1,5 +1,5 @@
 # Stage 1: Build React/Vite.
-FROM node:26.14 AS build
+FROM node:26.15 AS build
 
 WORKDIR /app
 
