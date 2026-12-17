@@ -17,7 +17,7 @@ RUN echo "VITE_API_URL=[$VITE_API_URL]" && \
 RUN VITE_API_URL="$VITE_API_URL" npm run build
 
 # Stage 2: Serve static files with Nginx.
-FROM nginx:1.31.10-alpine AS runtime
+FROM nginx:1.31.11-alpine AS runtime
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
