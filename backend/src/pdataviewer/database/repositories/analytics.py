@@ -3,7 +3,6 @@ from collections.abc import Iterable
 from itertools import combinations
 from typing import NamedTuple
 
-import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +12,7 @@ from pdataviewer.database.import_utils import MISSING_TOTAL_SCORE, required_stri
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.base import BaseRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
-from pdataviewer.database.typeddicts import ChordDiagramData, ChordLink, ChordNode
+from pdataviewer.database.typeddicts import ChordDiagramData, ChordLink, ChordNode, CohortRanking
 
 
 class StudyVariable(NamedTuple):
@@ -137,7 +136,7 @@ class AnalyticsRepository(BaseRepository):
         variables_by_cdm = _group_variables_by_cdm(result.mappings().all())
         return _build_chord_data(variables_by_cdm)
 
-    async def rank_cohorts(self, variables: list[str]) -> pd.DataFrame:
+    async def rank_cohorts(self, variables: list[str]) -> list[CohortRanking]:
         """Rank cohorts by availability of requested CDM variables."""
         requested_variables = list(dict.fromkeys(variable.strip() for variable in variables if variable.strip()))
 
@@ -180,7 +179,7 @@ class AnalyticsRepository(BaseRepository):
             found_by_cohort[cohort_name].add(variable)
 
         total_variables = len(requested_variables)
-        rows: list[tuple[int, str, dict[str, str | list[str]]]] = []
+        rows: list[CohortRanking] = []
 
         for cohort in await self.cohort_repository.get_all():
             found_variables = found_by_cohort.get(cohort.name, set())
@@ -193,16 +192,12 @@ class AnalyticsRepository(BaseRepository):
             percentage = round(found_count / total_variables * 100, 2)
 
             rows.append(
-                (
-                    found_count,
-                    cohort.name.casefold(),
-                    {
-                        "cohort": cohort.name,
-                        "found": (f"{found_count}/{total_variables} ({percentage}%)"),
-                        "missing": missing_variables,
-                    },
-                )
+                {
+                    "cohort": cohort.name,
+                    "found": f"{found_count}/{total_variables} ({percentage}%)",
+                    "missing": missing_variables,
+                }
             )
 
-        rows.sort(key=lambda row: (-row[0], row[1]))
-        return pd.DataFrame([row_data for _, _, row_data in rows], columns=["cohort", "found", "missing"])
+        rows.sort(key=lambda row: (len(row["missing"]), row["cohort"].casefold()))
+        return rows

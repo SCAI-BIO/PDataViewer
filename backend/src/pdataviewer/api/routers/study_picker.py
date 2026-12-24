@@ -44,4 +44,4 @@ async def get_ranked_cohorts(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return [RankedCohort.model_validate(record) for record in ranking.to_dict(orient="records")]
+    return [RankedCohort.model_validate(record) for record in ranking]
