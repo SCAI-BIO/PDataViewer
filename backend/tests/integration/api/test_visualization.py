@@ -35,6 +35,7 @@ async def seeded_cdm(db_session: AsyncSession) -> None:
 
     await repository.import_cdm(b"Feature,Study A,Study B,Study C\nAge,other_a,,other_c\n", modality="Demographics")
     await repository.import_cdm(b'Feature,Study A\nSingle,"single_a, alternate_single_a"\n', modality="Single cohort")
+    await db_session.commit()
 
 
 async def test_get_chord_diagram_returns_empty_results(client: AsyncClient) -> None:

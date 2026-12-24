@@ -62,6 +62,7 @@ async def test_import_cdm_persists_concepts_and_mappings(
 
     await repository.import_cdm(contents, modality=" Clinical ")
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         verification_repository = ConceptRepository(
             session=verification_session, cohort_repository=CohortRepository(verification_session)
@@ -258,6 +259,7 @@ async def test_import_cdm_rolls_back_concepts_when_mapping_insert_fails(
     with pytest.raises(IntegrityError, match="test_reject_modality"):
         await repository.import_cdm(contents, modality="Rejected")
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_variable_names() == []
     assert await read_mappings(db_session) == []

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock
 from zipfile import ZipFile
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from pdataviewer.api.schemas import UploadType
@@ -142,6 +143,7 @@ async def test_background_import_rolls_back_failed_import(
 
     async with AsyncSession(db_engine) as session:
         await CohortRaceRepository(session).import_counts(RACE_CSV)
+        await session.commit()
 
     contents = (
         b"cohort,race,selected_count,valid_count,unknown_count,missing_count\n"
@@ -186,9 +188,10 @@ async def test_background_import_manages_session_lifecycle(
     session = task_session_factory()
     original_close = session.close
     close = AsyncMock(wraps=original_close)
-    rollback = AsyncMock(wraps=session.rollback)
+    outcome = Mock()
+    event.listen(session.sync_session, "after_commit", outcome.committed)
+    event.listen(session.sync_session, "after_rollback", outcome.rolled_back)
     monkeypatch.setattr(session, "close", close)
-    monkeypatch.setattr(session, "rollback", rollback)
     factory = Mock(return_value=session)
     monkeypatch.setattr(import_tasks, "AsyncSessionLocal", factory)
     prepared = prepare_import(filename="metadata.csv", contents=contents, upload_type=UploadType.METADATA)
@@ -199,9 +202,11 @@ async def test_background_import_manages_session_lifecycle(
         close.assert_awaited_once()
 
         if expected_rollback:
-            rollback.assert_awaited_once()
+            outcome.rolled_back.assert_called_once()
+            outcome.committed.assert_not_called()
         else:
-            rollback.assert_not_called()
+            outcome.rolled_back.assert_not_called()
+            outcome.committed.assert_called_once()
 
         assert not session.in_transaction()
 
@@ -231,3 +236,51 @@ async def test_background_import_handles_session_creation_failure(
         and isinstance(record.exc_info[1], RuntimeError)
         for record in caplog.records
     )
+
+
+@pytest.mark.parametrize(("upload_type", "first"), [(UploadType.CDM, CDM_CSV), (UploadType.RACE, RACE_CSV)])
+async def test_failed_zip_discards_earlier_writes(
+    db_engine: AsyncEngine, upload_type: UploadType, first: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    await seed_cohort(db_engine)
+    contents = make_zip({"A.csv": first, "B.csv": b"invalid\nvalue\n"})
+    await import_tasks.process_import_background(prepare_import("data.zip", contents, upload_type))
+
+    assert "Import source: 'data.zip::B.csv'" in caplog.text
+    async with AsyncSession(db_engine) as session:
+        cohorts = CohortRepository(session)
+        assert await cohorts.get_names() == ["Study A"]
+        assert await ConceptRepository(session, cohorts).get_variable_names() == []
+        assert await RaceRepository(session).get_all() == []
+
+
+@pytest.mark.parametrize(
+    ("upload_type", "first"), [(UploadType.BIOMARKERS, BIOMARKER_CSV), (UploadType.LONGITUDINAL, LONGITUDINAL_CSV)]
+)
+async def test_failed_measurement_zip_preserves_completed_variables(
+    db_engine: AsyncEngine, upload_type: UploadType, first: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    await seed_cohort(db_engine)
+    contents = make_zip({"Age.csv": first, "Broken.csv": b"invalid\nvalue\n", "Score.csv": first})
+    await import_tasks.process_import_background(prepare_import("data.zip", contents, upload_type))
+
+    assert "Import source: 'data.zip::Broken.csv'" in caplog.text
+    async with AsyncSession(db_engine) as session:
+        cohorts = CohortRepository(session)
+        repository = BiomarkerRepository if upload_type == UploadType.BIOMARKERS else LongitudinalRepository
+        assert await repository(session, cohorts).get_variables() == ["Age"]
+
+
+async def test_cdm_zip_commits_all_modalities_together(db_engine: AsyncEngine) -> None:
+    await seed_cohort(db_engine)
+    contents = make_zip({"Demographics.csv": CDM_CSV, "Clinical.csv": b"Feature,Study A\nScore,score\n"})
+    async with AsyncSession(db_engine) as session:
+        committed = Mock()
+        event.listen(session.sync_session, "after_commit", committed)
+        service = import_tasks._create_import_service(session)
+        await service.process(prepare_import("cdm.zip", contents, UploadType.CDM))
+        committed.assert_called_once()
+
+    async with AsyncSession(db_engine) as verification:
+        concepts = ConceptRepository(verification, CohortRepository(verification))
+        assert await concepts.get_modalities() == ["Clinical", "Demographics"]

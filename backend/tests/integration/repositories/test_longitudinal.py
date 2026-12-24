@@ -48,6 +48,7 @@ async def test_import_measurements_persists_all_fields(
     contents = CSV_HEADER + (b"0, Study A ,100,100\n6.5,Study A,90,100\n12,Study A,80,100\n0,Study B,50,60\n")
     await repository.import_measurements(contents, " Age ")
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         verification_repository = LongitudinalRepository(
             session=verification_session, cohort_repository=CohortRepository(verification_session)
@@ -152,6 +153,7 @@ async def test_import_measurements_rejects_conflicting_duplicates(
     with pytest.raises(ValueError, match="CSV row 3: conflicting duplicate measurement"):
         await repository.import_measurements(contents, "Age")
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_all() == []
 
@@ -212,6 +214,7 @@ async def test_import_measurements_rejects_invalid_rows_atomically(
     with pytest.raises(ValueError, match=rf"CSV row 3: {field}"):
         await repository.import_measurements(contents, "Age")
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_all() == []
 
@@ -220,11 +223,13 @@ async def test_import_measurements_rolls_back_database_errors(
     repository: LongitudinalRepository, db_session: AsyncSession
 ) -> None:
     await repository.import_measurements(CSV_HEADER + b"0,Study A,100,100\n", "Age")
+    await db_session.commit()
     contents = CSV_HEADER + (b"12,Study A,80,100\n24,Study A,60,2147483648\n")
 
     with pytest.raises(DataError):
         await repository.import_measurements(contents, "Age")
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert measurement_rows(await repository.get_all()) == [("Age", "Study A", 0.0, 100, 100)]
 

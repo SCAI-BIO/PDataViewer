@@ -55,6 +55,7 @@ async def test_import_counts_persists_all_fields(repository: CohortRaceRepositor
     contents = CSV_HEADER + (b" Study A , White ,6,10,2,1\nStudy A,Asian,4,11,1,1\nStudy B,White,2,7,1,2\n")
     await repository.import_counts(contents)
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         verification_repository = CohortRaceRepository(verification_session)
 
@@ -217,11 +218,13 @@ async def test_import_counts_rolls_back_unknown_cohorts(
     await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
+    await db_session.commit()
     contents = CSV_HEADER + (b"Study A,White,8,10,2,1\nUnknown Study,Asian,4,10,0,0\n")
 
     with pytest.raises(ValueError, match="row 3: Unknown cohort: Unknown Study"):
         await repository.import_counts(contents)
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_distribution() == [RaceDistributionRow("White", 6, 10, 2, 1)]
     assert await race_repository.get_name_to_id_map() == original_ids
@@ -240,11 +243,13 @@ async def test_import_counts_rolls_back_database_errors(
     await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
+    await db_session.commit()
     contents = CSV_HEADER + (b"Study A,White,8,10,2,1\nStudy B,Asian,4,2147483648,0,0\n")
 
     with pytest.raises(DataError):
         await repository.import_counts(contents)
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_distribution() == [RaceDistributionRow("White", 6, 10, 2, 1)]
     assert await race_repository.get_name_to_id_map() == original_ids

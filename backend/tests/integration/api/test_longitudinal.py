@@ -55,6 +55,7 @@ async def seeded_longitudinal(db_session: AsyncSession) -> None:
         CSV_HEADER + (b"12,Study B,42,60\n6.5,Study A,85,100\n0,Study B,60,60\n12,Study A,0,100\n0,Study A,100,100\n"),
         variable_name="Age",
     )
+    await db_session.commit()
 
 
 @pytest.mark.parametrize(

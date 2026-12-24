@@ -91,47 +91,39 @@ class BiomarkerRepository(BaseRepository):
         require_columns(dataframe, REQUIRED_BIOMARKER_COLUMNS, source_name=f"{variable_name} biomarker CSV")
         column_indices = {column: index for index, column in enumerate(dataframe.columns)}
 
-        try:
-            cohort_map = await self.cohort_repository.get_name_to_id_map()
+        cohort_map = await self.cohort_repository.get_name_to_id_map()
 
-            batch: list[dict[str, int | float | str]] = []
+        batch: list[dict[str, int | float | str]] = []
 
-            for row_number, row in enumerate(dataframe.itertuples(index=False, name=None), start=2):
-                try:
-                    cohort_name = required_string(row[column_indices["cohort"]], field_name="cohort")
-                    cohort_id = cohort_map.get(cohort_name)
+        for row_number, row in enumerate(dataframe.itertuples(index=False, name=None), start=2):
+            try:
+                cohort_name = required_string(row[column_indices["cohort"]], field_name="cohort")
+                cohort_id = cohort_map.get(cohort_name)
 
-                    if cohort_id is None:
-                        continue
-
-                    batch.append(
-                        {
-                            "variable": variable_name,
-                            "participant_id": required_int(
-                                row[column_indices["participantNumber"]], field_name="participantNumber"
-                            ),
-                            "cohort_id": cohort_id,
-                            "measurement": required_float(
-                                row[column_indices["measurement"]], field_name="measurement"
-                            ),
-                            "diagnosis": required_string(row[column_indices["diagnosis"]], field_name="diagnosis"),
-                        }
-                    )
-                except ValueError as error:
-                    LOGGER.warning("Skipping biomarker CSV row %s: %s", row_number, error)
+                if cohort_id is None:
                     continue
 
-                if len(batch) == BIOMARKER_BATCH_SIZE:
-                    await self._insert_batch(batch)
-                    batch.clear()
+                batch.append(
+                    {
+                        "variable": variable_name,
+                        "participant_id": required_int(
+                            row[column_indices["participantNumber"]], field_name="participantNumber"
+                        ),
+                        "cohort_id": cohort_id,
+                        "measurement": required_float(row[column_indices["measurement"]], field_name="measurement"),
+                        "diagnosis": required_string(row[column_indices["diagnosis"]], field_name="diagnosis"),
+                    }
+                )
+            except ValueError as error:
+                LOGGER.warning("Skipping biomarker CSV row %s: %s", row_number, error)
+                continue
 
-            if batch:
+            if len(batch) == BIOMARKER_BATCH_SIZE:
                 await self._insert_batch(batch)
+                batch.clear()
 
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        if batch:
+            await self._insert_batch(batch)
 
     async def _insert_batch(self, batch: list[dict[str, int | float | str]]) -> None:
         """Insert one biomarker measurement batch."""

@@ -27,6 +27,7 @@ async def seeded_cdm(repository: ConceptRepository) -> None:
     )
 
     await repository.import_cdm(b"Feature,Study A,Study B\nUnmapped,,No total score.\n", modality="Unmapped modality")
+    await repository.session.commit()
 
 
 @pytest.mark.parametrize("endpoint", ["/cdm/variables", "/cdm/modalities"])
@@ -64,6 +65,7 @@ async def test_get_variables_excludes_cohort_specific_concepts(
     assert response.json() == []
 
     await repository.import_cdm(b"Feature\nAge\n", modality="Demographics")
+    await db_session.commit()
     response = await client.get("/cdm/variables")
 
     assert response.status_code == 200
@@ -81,6 +83,7 @@ async def test_get_modalities_excludes_imports_without_mappings(
     client: AsyncClient, repository: ConceptRepository
 ) -> None:
     await repository.import_cdm(b"Feature,Study A,Study B\nAge,,\nScore,No total score.,\n", modality="Clinical")
+    await repository.session.commit()
     variables_response = await client.get("/cdm/variables")
     modalities_response = await client.get("/cdm/modalities")
 

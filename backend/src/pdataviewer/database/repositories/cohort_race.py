@@ -133,41 +133,35 @@ class CohortRaceRepository(BaseRepository):
         if not parsed_rows:
             return
 
-        try:
-            cohort_result = await self.session.execute(select(Cohort.name, Cohort.id))
-            cohort_ids = dict(cohort_result.all())
-            race_names = sorted({race_name for _, _, race_name, _ in parsed_rows})
+        cohort_result = await self.session.execute(select(Cohort.name, Cohort.id))
+        cohort_ids = dict(cohort_result.all())
+        race_names = sorted({race_name for _, _, race_name, _ in parsed_rows})
 
-            statement = (
-                pg_insert(Race)
-                .values([{"race": name} for name in race_names])
-                .on_conflict_do_nothing(index_elements=[Race.race])
-            )
+        statement = (
+            pg_insert(Race)
+            .values([{"race": name} for name in race_names])
+            .on_conflict_do_nothing(index_elements=[Race.race])
+        )
 
-            await self.session.execute(statement)
+        await self.session.execute(statement)
 
-            race_result = await self.session.execute(select(Race.race, Race.id).where(Race.race.in_(race_names)))
-            race_ids = dict(race_result.all())
+        race_result = await self.session.execute(select(Race.race, Race.id).where(Race.race.in_(race_names)))
+        race_ids = dict(race_result.all())
 
-            records: list[dict[str, int]] = []
+        records: list[dict[str, int]] = []
 
-            for row_number, cohort_name, race_name, counts in parsed_rows:
-                cohort_id = cohort_ids.get(cohort_name)
+        for row_number, cohort_name, race_name, counts in parsed_rows:
+            cohort_id = cohort_ids.get(cohort_name)
 
-                if cohort_id is None:
-                    raise ValueError(f"Invalid cohort race CSV at row {row_number}: Unknown cohort: {cohort_name}")
+            if cohort_id is None:
+                raise ValueError(f"Invalid cohort race CSV at row {row_number}: Unknown cohort: {cohort_name}")
 
-                records.append({"cohort_id": cohort_id, "race_id": race_ids[race_name], **counts})
+            records.append({"cohort_id": cohort_id, "race_id": race_ids[race_name], **counts})
 
-            statement = pg_insert(CohortRace).values(records)
-            statement = statement.on_conflict_do_update(
-                index_elements=[CohortRace.cohort_id, CohortRace.race_id],
-                set_={field: getattr(statement.excluded, field) for field in COUNT_COLUMNS},
-            )
+        statement = pg_insert(CohortRace).values(records)
+        statement = statement.on_conflict_do_update(
+            index_elements=[CohortRace.cohort_id, CohortRace.race_id],
+            set_={field: getattr(statement.excluded, field) for field in COUNT_COLUMNS},
+        )
 
-            await self.session.execute(statement)
-            await self.session.commit()
-
-        except Exception:
-            await self.session.rollback()
-            raise
+        await self.session.execute(statement)

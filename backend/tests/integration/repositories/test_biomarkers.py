@@ -42,6 +42,7 @@ async def test_import_measurements_persists_all_fields(
     contents = CSV_HEADER + (b"0, Study A ,60.5, PD \n1,Study A,70,HC\n0,Study B,50,PD\n")
     await repository.import_measurements(contents, " Age ")
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         statement = (
             select(
@@ -187,11 +188,13 @@ async def test_import_measurements_rolls_back_all_batches_on_database_error(
 ) -> None:
     monkeypatch.setattr(biomarkers, "BIOMARKER_BATCH_SIZE", 2)
     await repository.import_measurements(CSV_HEADER + b"0,Study A,60,PD\n", "Age")
+    await db_session.commit()
     contents = CSV_HEADER + (b"1,Study A,65,PD\n2,Study A,70,HC\n2147483648,Study A,75,PD\n")
 
     with pytest.raises(DataError):
         await repository.import_measurements(contents, "Age")
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_measurement_values("Age", "Study A") == [60.0]
 

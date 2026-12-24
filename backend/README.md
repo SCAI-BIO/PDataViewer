@@ -9,6 +9,7 @@
     - [Starting the Backend Locally](#starting-the-backend-locally)
     - [Running Code Quality Checks](#running-code-quality-checks)
     - [Running Preprocessing](#running-preprocessing)
+    - [Import transactions](#import-transactions)
     - [Running the Backend via Docker](#running-the-backend-via-docker)
       - [Build the image locally](#build-the-image-locally)
       - [Connecting from Docker to PostgreSQL](#connecting-from-docker-to-postgresql)
@@ -145,6 +146,25 @@ backend/data/
 ```
 
 The raw participant-level and generated processed data are not included in the production Docker image.
+
+### Import transactions
+
+Each background upload uses a fresh SQLAlchemy session. All repositories share that session.
+`ImportService` owns the transactions. Code calling repository write methods directly must
+manage its own transaction, for example with `async with session.begin()`.
+
+| Upload                        | What happens if an import fails                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| Single CSV                    | All writes from that CSV roll back.                                               |
+| CDM, metadata or race ZIP     | All writes from the archive roll back, including earlier CSVs.                    |
+| Biomarker or longitudinal ZIP | Completed CSVs remain committed. The failing CSV rolls back and processing stops. |
+
+Upload related PASSIONATE modalities together in one CDM ZIP for an atomic import.
+Separate requests commit independently. A successful import still uses the existing
+merge rules and does not delete mappings missing from the upload.
+
+The HTTP 202 response acknowledges the upload. Check background task logs for the
+final result and the failing member name before retrying.
 
 ### Running the Backend via Docker
 
