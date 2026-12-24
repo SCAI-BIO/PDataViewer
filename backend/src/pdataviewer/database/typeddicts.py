@@ -23,3 +23,9 @@ class LongitudinalMeasurementRecord(TypedDict):
     patientCount: int
     totalPatientCount: int
     cohort: str
+
+
+class CohortRanking(TypedDict):
+    cohort: str
+    found: str
+    missing: list[str]
