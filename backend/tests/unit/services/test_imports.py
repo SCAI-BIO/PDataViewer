@@ -41,6 +41,7 @@ def repositories() -> dict[UploadType, MagicMock]:
 @pytest.fixture
 def service(repositories: dict[UploadType, MagicMock]) -> ImportService:
     return ImportService(
+        session=MagicMock(),
         cohort_repository=cast(CohortRepository, repositories[UploadType.METADATA]),
         concept_repository=cast(ConceptRepository, repositories[UploadType.CDM]),
         longitudinal_repository=cast(LongitudinalRepository, repositories[UploadType.LONGITUDINAL]),

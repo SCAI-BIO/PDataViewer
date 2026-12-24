@@ -23,6 +23,7 @@ async def test_ensure_categories_normalizes_and_persists_names(
     categories = (" White ", "Asian", "Black or African American", "White", " Asian ")
     await repository.ensure_categories(category for category in categories)
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         verification_repository = RaceRepository(verification_session)
         races = await verification_repository.get_all()
@@ -94,11 +95,13 @@ async def test_ensure_categories_rolls_back_database_errors(
 ) -> None:
     await repository.ensure_categories(["White"])
     original_ids = await repository.get_name_to_id_map()
+    await db_session.commit()
     await db_session.execute(text("ALTER TABLE race ADD CONSTRAINT test_reject_race CHECK (race <> 'Rejected')"))
 
     with pytest.raises(IntegrityError, match="test_reject_race"):
         await repository.ensure_categories(["Asian", "Rejected"])
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_name_to_id_map() == original_ids
 

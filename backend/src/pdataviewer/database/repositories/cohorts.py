@@ -94,9 +94,4 @@ class CohortRepository(BaseRepository):
 
         statement = pg_insert(Cohort).values(cohorts_data).on_conflict_do_nothing(index_elements=[Cohort.name])
 
-        try:
-            await self.session.execute(statement)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        await self.session.execute(statement)

@@ -40,6 +40,7 @@ async def seeded_cdm(db_session: AsyncSession) -> None:
         b"Feature,Study A,Study B,Study C,Study D\nParticipant ID,id_a,id_b,id_c,id_d\nAge,age_a,age_b,,\n",
         modality="Demographics",
     )
+    await db_session.commit()
 
 
 async def test_get_study_picker_variables_returns_empty_results(client: AsyncClient) -> None:
@@ -97,6 +98,7 @@ async def test_rank_cohorts_preserves_commas_in_missing_variable_names(
     await repository.import_cdm(
         f'Feature,OPDC,PPMI\nAge,age,age\n"{variable}",,visit_item\n'.encode(), modality="Clinical"
     )
+    await db_session.commit()
 
     response = await client.post(RANK_ENDPOINT, json=["Age", variable])
 

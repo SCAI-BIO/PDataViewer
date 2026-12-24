@@ -63,42 +63,36 @@ class ConceptRepository(BaseRepository):
         require_columns(dataframe, {"Feature"}, source_name=f"{modality} CDM CSV")
         ignored_columns = set(DEFAULT_IGNORED_CDM_COLUMNS if columns_to_ignore is None else columns_to_ignore)
 
-        try:
-            cohort_map = await self.cohort_repository.get_name_to_id_map()
-            valid_cohort_columns = [
-                column for column in dataframe.columns if column not in ignored_columns and column in cohort_map
-            ]
+        cohort_map = await self.cohort_repository.get_name_to_id_map()
+        valid_cohort_columns = [
+            column for column in dataframe.columns if column not in ignored_columns and column in cohort_map
+        ]
 
-            cdm_variables = self._extract_cdm_variables(dataframe)
+        cdm_variables = self._extract_cdm_variables(dataframe)
 
-            if not cdm_variables:
-                await self.session.commit()
-                return
+        if not cdm_variables:
+            return
 
-            await self._insert_cdm_concepts(cdm_variables)
-            cdm_concept_map = await self._get_cdm_concept_map(cdm_variables)
+        await self._insert_cdm_concepts(cdm_variables)
+        cdm_concept_map = await self._get_cdm_concept_map(cdm_variables)
 
-            cohort_concepts, raw_mappings = self._collect_cohort_mappings(
-                dataframe=dataframe,
-                valid_cohort_columns=valid_cohort_columns,
-                cohort_map=cohort_map,
-                cdm_concept_map=cdm_concept_map,
-            )
+        cohort_concepts, raw_mappings = self._collect_cohort_mappings(
+            dataframe=dataframe,
+            valid_cohort_columns=valid_cohort_columns,
+            cohort_map=cohort_map,
+            cdm_concept_map=cdm_concept_map,
+        )
 
-            await self._insert_cohort_concepts(cohort_concepts)
-            cohort_concept_map = await self._get_cohort_concept_map(cohort_concepts)
+        await self._insert_cohort_concepts(cohort_concepts)
+        cohort_concept_map = await self._get_cohort_concept_map(cohort_concepts)
 
-            await self._insert_mappings(
-                raw_mappings=raw_mappings,
-                modality=modality,
-                cohort_map=cohort_map,
-                cdm_concept_map=cdm_concept_map,
-                cohort_concept_map=cohort_concept_map,
-            )
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        await self._insert_mappings(
+            raw_mappings=raw_mappings,
+            modality=modality,
+            cohort_map=cohort_map,
+            cdm_concept_map=cdm_concept_map,
+            cohort_concept_map=cohort_concept_map,
+        )
 
     @staticmethod
     def _extract_cdm_variables(dataframe: pd.DataFrame) -> list[str]:

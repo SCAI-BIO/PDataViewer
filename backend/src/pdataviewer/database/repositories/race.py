@@ -34,9 +34,4 @@ class RaceRepository(BaseRepository):
             .on_conflict_do_nothing(index_elements=[Race.race])
         )
 
-        try:
-            await self.session.execute(statement)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        await self.session.execute(statement)

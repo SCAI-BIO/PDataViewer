@@ -68,8 +68,8 @@ async def seeded_races(db_session: AsyncSession) -> None:
             b"Study B,Black or African American,0,9,0,1\n"
         )
     )
-
     await race_repository.ensure_categories(["Native Hawaiian or Other Pacific Islander"])
+    await db_session.commit()
 
 
 @pytest.mark.parametrize(

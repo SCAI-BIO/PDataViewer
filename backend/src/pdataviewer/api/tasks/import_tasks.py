@@ -18,6 +18,7 @@ def _create_import_service(session: AsyncSession) -> ImportService:
     cohort_repository = CohortRepository(session)
 
     return ImportService(
+        session=session,
         cohort_repository=cohort_repository,
         concept_repository=ConceptRepository(session=session, cohort_repository=cohort_repository),
         longitudinal_repository=LongitudinalRepository(session=session, cohort_repository=cohort_repository),
@@ -36,11 +37,7 @@ async def process_import_background(prepared_import: PreparedImport) -> None:
         async with AsyncSessionLocal() as session:
             import_service = _create_import_service(session)
 
-            try:
-                await import_service.process(prepared_import)
-            except Exception:
-                await session.rollback()
-                raise
+            await import_service.process(prepared_import)
 
     except Exception:
         logger.exception("Background import failed for %r", prepared_import.filename)

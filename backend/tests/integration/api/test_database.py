@@ -241,7 +241,7 @@ async def test_import_data_logs_background_validation_failure(
     assert response.json() == ["Study A"]
 
 
-async def test_zip_import_logs_failing_member_and_keeps_earlier_commit(
+async def test_zip_import_logs_failing_member_and_rolls_back_earlier_metadata(
     authenticated_client: AsyncClient, client: AsyncClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     contents = make_zip({"first.csv": METADATA_CSV, "nested/incomplete.csv": b"cohort,color\nStudy B,#654321\n"})
@@ -257,7 +257,7 @@ async def test_zip_import_logs_failing_member_and_keeps_earlier_commit(
     assert "missing required columns" in caplog.text
     cohorts = await client.get("/cohorts/")
     assert cohorts.status_code == 200
-    assert cohorts.json() == ["Study A"]
+    assert cohorts.json() == []
 
 
 async def test_import_data_requires_authentication(

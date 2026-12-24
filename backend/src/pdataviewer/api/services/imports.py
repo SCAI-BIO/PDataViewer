@@ -1,9 +1,11 @@
 import io
 import logging
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from pdataviewer.api.schemas import UploadType
 from pdataviewer.api.upload_utils import (
@@ -104,16 +106,18 @@ def prepare_import(filename: str, contents: bytes, upload_type: UploadType) -> P
 
 
 class ImportService:
-    """Import CSVs in order. Each repository commits its own writes."""
+    """Own transactions for imports using a fresh session shared by all repositories."""
 
     def __init__(
         self,
+        session: AsyncSession,
         cohort_repository: CohortRepository,
         concept_repository: ConceptRepository,
         longitudinal_repository: LongitudinalRepository,
         biomarker_repository: BiomarkerRepository,
         cohort_race_repository: CohortRaceRepository,
     ) -> None:
+        self.session = session
         self.cohort_repository = cohort_repository
         self.concept_repository = concept_repository
         self.longitudinal_repository = longitudinal_repository
@@ -128,20 +132,31 @@ class ImportService:
             logger.info("Processing CSV file %r", prepared_import.filename)
 
             with _import_source(prepared_import.filename):
-                await self._run_import(
-                    upload_type=prepared_import.upload_type,
-                    data=prepared_import.contents,
-                    variable_name=_validated_variable_name(prepared_import.filename),
+                await self._import_file(
+                    prepared_import.upload_type,
+                    prepared_import.contents,
+                    _validated_variable_name(prepared_import.filename),
                 )
             return
 
-        if suffix == ZIP_SUFFIX:
-            await self._process_zip_archive(prepared_import)
-            return
+        if suffix != ZIP_SUFFIX:
+            raise ImportValidationError(f"Unsupported file type for {prepared_import.filename!r}")
 
-        raise ImportValidationError(f"Unsupported file type for {prepared_import.filename!r}")
+        if prepared_import.upload_type in {UploadType.BIOMARKERS, UploadType.LONGITUDINAL}:
+            # Each variable can be large and is independent of the others.
+            await self._process_zip_archive(prepared_import, self._import_file)
+        else:
+            async with self.session.begin():
+                await self._process_zip_archive(prepared_import, self._run_import)
 
-    async def _process_zip_archive(self, prepared_import: PreparedImport) -> None:
+    async def _import_file(self, upload_type: UploadType, data: bytes, variable_name: str) -> None:
+        """Commit a standalone CSV or one independent measurement variable."""
+        async with self.session.begin():
+            await self._run_import(upload_type, data, variable_name)
+
+    async def _process_zip_archive(
+        self, prepared_import: PreparedImport, import_member: Callable[[UploadType, bytes, str], Awaitable[None]]
+    ) -> None:
         """Process all CSV files contained in a ZIP archive."""
         with _open_zip_archive(prepared_import.contents) as archive:
             imports = _csv_imports(archive, prepared_import.filename)
@@ -158,11 +173,7 @@ class ImportService:
                         raise ImportValidationError(
                             f"Could not read CSV member {member.filename!r}: {error}"
                         ) from error
-                    await self._run_import(
-                        upload_type=prepared_import.upload_type,
-                        data=data,
-                        variable_name=variable_name,
-                    )
+                    await import_member(prepared_import.upload_type, data, variable_name)
 
     async def _run_import(self, upload_type: UploadType, data: bytes, variable_name: str) -> None:
         """Delegate one CSV import to its domain repository."""

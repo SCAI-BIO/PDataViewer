@@ -35,6 +35,7 @@ async def seeded_biomarkers(db_session: AsyncSession) -> None:
         CSV_HEADER + (b"0,Study A,62.5,PD\n1,Study A,51,HC\n2,Study A,62.5,PD\n3,Study A,0,HC\n0,Study B,71,PD\n"),
         variable_name="Age",
     )
+    await db_session.commit()
 
 
 @pytest.mark.parametrize(

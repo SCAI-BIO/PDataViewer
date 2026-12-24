@@ -74,57 +74,50 @@ class LongitudinalRepository(BaseRepository):
 
         column_indices = {column: index for index, column in enumerate(dataframe.columns)}
 
-        try:
-            cohort_map = await self.cohort_repository.get_name_to_id_map()
-            records: dict[tuple[str, float, int], dict[str, int | float | str]] = {}
+        cohort_map = await self.cohort_repository.get_name_to_id_map()
+        records: dict[tuple[str, float, int], dict[str, int | float | str]] = {}
 
-            for row_number, row in enumerate(dataframe.itertuples(index=False, name=None), start=2):
-                try:
-                    cohort_name = required_string(row[column_indices["cohort"]], field_name="cohort")
-                    cohort_id = cohort_map.get(cohort_name)
+        for row_number, row in enumerate(dataframe.itertuples(index=False, name=None), start=2):
+            try:
+                cohort_name = required_string(row[column_indices["cohort"]], field_name="cohort")
+                cohort_id = cohort_map.get(cohort_name)
 
-                    if cohort_id is None:
-                        continue
+                if cohort_id is None:
+                    continue
 
-                    months = required_float(row[column_indices["months"]], field_name="months")
-                    patient_count = required_int(
-                        row[column_indices["patientCount"]], field_name="patientCount", minimum=0
-                    )
-                    total_patient_count = required_int(
-                        row[column_indices["totalPatientCount"]], field_name="totalPatientCount", minimum=0
-                    )
+                months = required_float(row[column_indices["months"]], field_name="months")
+                patient_count = required_int(row[column_indices["patientCount"]], field_name="patientCount", minimum=0)
+                total_patient_count = required_int(
+                    row[column_indices["totalPatientCount"]], field_name="totalPatientCount", minimum=0
+                )
 
-                    if patient_count > total_patient_count:
-                        raise ValueError("patientCount cannot exceed totalPatientCount")
+                if patient_count > total_patient_count:
+                    raise ValueError("patientCount cannot exceed totalPatientCount")
 
-                    record = {
-                        "variable": variable_name,
-                        "months": months,
-                        "cohort_id": cohort_id,
-                        "patient_count": patient_count,
-                        "total_patient_count": total_patient_count,
-                    }
+                record = {
+                    "variable": variable_name,
+                    "months": months,
+                    "cohort_id": cohort_id,
+                    "patient_count": patient_count,
+                    "total_patient_count": total_patient_count,
+                }
 
-                    key = (variable_name, months, cohort_id)
-                    existing = records.get(key)
+                key = (variable_name, months, cohort_id)
+                existing = records.get(key)
 
-                    if existing is not None and existing != record:
-                        raise ValueError("conflicting duplicate measurement")
+                if existing is not None and existing != record:
+                    raise ValueError("conflicting duplicate measurement")
 
-                    records[key] = record
-                except ValueError as exc:
-                    raise ValueError(f"Invalid longitudinal measurement at CSV row {row_number}: {exc}") from exc
+                records[key] = record
+            except ValueError as exc:
+                raise ValueError(f"Invalid longitudinal measurement at CSV row {row_number}: {exc}") from exc
 
-            if not records:
-                return
+        if not records:
+            return
 
-            statement = (
-                pg_insert(LongitudinalMeasurement)
-                .values(list(records.values()))
-                .on_conflict_do_nothing(constraint="uq_variable_months_cohort")
-            )
-            await self.session.execute(statement)
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+        statement = (
+            pg_insert(LongitudinalMeasurement)
+            .values(list(records.values()))
+            .on_conflict_do_nothing(constraint="uq_variable_months_cohort")
+        )
+        await self.session.execute(statement)

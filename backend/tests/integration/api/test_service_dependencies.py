@@ -27,6 +27,7 @@ async def test_service_dependency_injection_reuses_repository_and_session(db_ses
     await repository.import_measurements(
         b"participantNumber,cohort,measurement,diagnosis\n0,Study A,60,PD\n1,Study A,70,HC\n", variable_name="Age"
     )
+    await db_session.commit()
 
     app = FastAPI()
 

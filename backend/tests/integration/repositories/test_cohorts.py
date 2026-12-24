@@ -62,6 +62,7 @@ async def test_import_metadata_persists_all_fields(repository: CohortRepository,
 
     await repository.import_metadata(contents)
 
+    await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
         verification_repository = CohortRepository(verification_session)
         cohorts = await verification_repository.get_all()
@@ -232,6 +233,7 @@ async def test_import_metadata_rolls_back_database_errors(
     with pytest.raises(DataError):
         await repository.import_metadata(contents)
 
+    await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_all() == []
 
