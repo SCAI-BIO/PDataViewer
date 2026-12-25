@@ -1,1 +1,24 @@
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+
+# Development tools
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Tests
+tests/
+
+# Local configuration
+.env
+.env.*
+
+# Data
+data/
+
+# Offline preprocessing
+src/pdataviewer/preprocessing/
