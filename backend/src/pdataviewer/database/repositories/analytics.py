@@ -8,10 +8,10 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from pdataviewer.database.import_utils import MISSING_TOTAL_SCORE, required_string
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.base import BaseRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.import_utils import MISSING_TOTAL_SCORE, required_string
 
 
 class ChordNode(TypedDict):

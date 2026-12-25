@@ -1,8 +1,8 @@
 import logging
 from collections.abc import Iterator, Mapping
-from typing import TypedDict
 
-from pdataviewer.database.import_utils import (
+from pdataviewer.import_records import BiomarkerImportRecord
+from pdataviewer.import_utils import (
     read_csv_bytes,
     require_columns,
     required_float,
@@ -14,15 +14,9 @@ REQUIRED_BIOMARKER_COLUMNS = {"participantNumber", "cohort", "measurement", "dia
 LOGGER = logging.getLogger(__name__)
 
 
-class BiomarkerRecord(TypedDict):
-    variable: str
-    participant_id: int
-    cohort_id: int
-    measurement: float
-    diagnosis: str
-
-
-def parse_biomarkers(csv_data: bytes, variable_name: str, cohort_map: Mapping[str, int]) -> Iterator[BiomarkerRecord]:
+def parse_biomarkers(
+    csv_data: bytes, variable_name: str, cohort_map: Mapping[str, int]
+) -> Iterator[BiomarkerImportRecord]:
     """Yield valid records, skipping unknown cohorts and logging malformed rows."""
     variable_name = required_string(variable_name, field_name="variable_name")
 

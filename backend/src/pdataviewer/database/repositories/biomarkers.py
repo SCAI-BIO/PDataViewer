@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pdataviewer.database.models import BiomarkerMeasurement, Cohort
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.parsers.biomarkers import BiomarkerRecord
+from pdataviewer.import_records import BiomarkerImportRecord
 
 BIOMARKER_BATCH_SIZE = 5000
 
@@ -70,12 +70,12 @@ class BiomarkerRepository(BaseRepository):
 
         return list(result.scalars().all())
 
-    async def import_measurements(self, records: Iterable[BiomarkerRecord]) -> None:
+    async def import_measurements(self, records: Iterable[BiomarkerImportRecord]) -> None:
         """Insert measurements without materializing a second copy of the full dataset."""
         for batch in batched(records, BIOMARKER_BATCH_SIZE, strict=False):
             await self._insert_batch(list(batch))
 
-    async def _insert_batch(self, batch: list[BiomarkerRecord]) -> None:
+    async def _insert_batch(self, batch: list[BiomarkerImportRecord]) -> None:
         """Insert one biomarker measurement batch."""
         statement = (
             pg_insert(BiomarkerMeasurement)

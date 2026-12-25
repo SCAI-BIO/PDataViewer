@@ -8,7 +8,8 @@ from sqlalchemy.orm import aliased
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
-from pdataviewer.parsers.concepts import RawMapping, parse_cdm
+from pdataviewer.import_records import RawMapping
+from pdataviewer.parsers.concepts import parse_cdm
 
 
 @pytest.fixture

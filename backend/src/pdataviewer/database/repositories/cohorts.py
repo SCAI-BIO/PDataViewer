@@ -3,7 +3,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.parsers.cohorts import CohortRecord
+from pdataviewer.import_records import CohortImportRecord
 
 
 class CohortRepository(BaseRepository):
@@ -30,7 +30,7 @@ class CohortRepository(BaseRepository):
         result = await self.session.execute(statement)
         return set(result.scalars().all())
 
-    async def import_metadata(self, cohorts_data: list[CohortRecord]) -> None:
+    async def import_metadata(self, cohorts_data: list[CohortImportRecord]) -> None:
         """Insert new cohorts without replacing existing metadata."""
         if not cohorts_data:
             return

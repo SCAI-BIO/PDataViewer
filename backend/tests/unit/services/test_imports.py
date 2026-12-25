@@ -13,7 +13,7 @@ from pdataviewer.database.repositories.cohort_race import CohortRaceRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
 from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
-from pdataviewer.parsers.concepts import ParsedCDM, RawMapping
+from pdataviewer.import_records import ParsedCDM, RawMapping
 
 BIOMARKER_CSV = b"participantNumber,cohort,measurement,diagnosis\n1,Study A,42,PD\n"
 COHORTS = {"Study A": 7}

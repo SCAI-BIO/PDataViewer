@@ -3,7 +3,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pdataviewer.database.models import Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.parsers.concepts import ParsedCDM, RawMapping
+from pdataviewer.import_records import ParsedCDM, RawMapping
 
 
 class ConceptRepository(BaseRepository):

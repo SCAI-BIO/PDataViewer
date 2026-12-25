@@ -1,7 +1,7 @@
 from collections.abc import Mapping
-from typing import TypedDict
 
-from pdataviewer.database.import_utils import (
+from pdataviewer.import_records import LongitudinalImportRecord
+from pdataviewer.import_utils import (
     read_csv_bytes,
     require_columns,
     required_float,
@@ -12,15 +12,9 @@ from pdataviewer.database.import_utils import (
 REQUIRED_LONGITUDINAL_COLUMNS = {"months", "cohort", "patientCount", "totalPatientCount"}
 
 
-class LongitudinalRecord(TypedDict):
-    variable: str
-    months: float
-    cohort_id: int
-    patient_count: int
-    total_patient_count: int
-
-
-def parse_longitudinal(csv_data: bytes, variable_name: str, cohort_map: Mapping[str, int]) -> list[LongitudinalRecord]:
+def parse_longitudinal(
+    csv_data: bytes, variable_name: str, cohort_map: Mapping[str, int]
+) -> list[LongitudinalImportRecord]:
     """Validate counts and collapse identical visits, rejecting conflicting duplicates."""
     variable_name = required_string(variable_name, field_name="variable_name")
     dataframe = read_csv_bytes(csv_data, source_name=f"{variable_name} longitudinal measurement CSV")
@@ -30,7 +24,7 @@ def parse_longitudinal(csv_data: bytes, variable_name: str, cohort_map: Mapping[
 
     column_indices = {column: index for index, column in enumerate(dataframe.columns)}
 
-    records: dict[tuple[str, float, int], LongitudinalRecord] = {}
+    records: dict[tuple[str, float, int], LongitudinalImportRecord] = {}
 
     for row_number, row in enumerate(dataframe.itertuples(index=False, name=None), start=2):
         try:
@@ -49,7 +43,7 @@ def parse_longitudinal(csv_data: bytes, variable_name: str, cohort_map: Mapping[
             if patient_count > total_patient_count:
                 raise ValueError("patientCount cannot exceed totalPatientCount")
 
-            record: LongitudinalRecord = {
+            record: LongitudinalImportRecord = {
                 "variable": variable_name,
                 "months": months,
                 "cohort_id": cohort_id,

@@ -1,8 +1,8 @@
 from collections.abc import Collection
-from dataclasses import dataclass
 from typing import Any
 
-from pdataviewer.database.import_utils import (
+from pdataviewer.import_records import ParsedCDM, RawMapping
+from pdataviewer.import_utils import (
     MISSING_TOTAL_SCORE,
     is_missing_scalar,
     read_csv_bytes,
@@ -13,22 +13,6 @@ from pdataviewer.database.import_utils import (
 DEFAULT_IGNORED_CDM_COLUMNS = frozenset(
     {"Feature", "CURIE", "Definition", "Synonyms", "OMOP", "UMLS", "UK Biobank", "Rank"}
 )
-
-
-@dataclass(frozen=True, slots=True)
-class RawMapping:
-    """A validated mapping before database identifiers are resolved."""
-
-    cdm_variable: str
-    cohort_name: str
-    cohort_variable: str
-
-
-@dataclass(frozen=True, slots=True)
-class ParsedCDM:
-    modality: str
-    variables: list[str]
-    mappings: set[RawMapping]
 
 
 def parse_cdm(

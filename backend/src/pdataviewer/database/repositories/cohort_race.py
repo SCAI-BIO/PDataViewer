@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from pdataviewer.database.models import Cohort, CohortRace, Race
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.parsers.cohort_race import COUNT_COLUMNS, RaceCountRecord
+from pdataviewer.import_records import RACE_COUNT_COLUMNS, RaceCountImportRecord
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +77,7 @@ class CohortRaceRepository(BaseRepository):
             for row in result.mappings().all()
         ]
 
-    async def import_counts(self, parsed_rows: list[RaceCountRecord]) -> None:
+    async def import_counts(self, parsed_rows: list[RaceCountImportRecord]) -> None:
         """Resolve cohort and race identifiers and upsert aggregated counts."""
         if not parsed_rows:
             return
@@ -110,7 +110,7 @@ class CohortRaceRepository(BaseRepository):
         statement = pg_insert(CohortRace).values(records)
         statement = statement.on_conflict_do_update(
             index_elements=[CohortRace.cohort_id, CohortRace.race_id],
-            set_={field: getattr(statement.excluded, field) for field in COUNT_COLUMNS},
+            set_={field: getattr(statement.excluded, field) for field in RACE_COUNT_COLUMNS},
         )
 
         await self.session.execute(statement)

@@ -1,9 +1,10 @@
 import pytest
 
+from pdataviewer.import_records import RawMapping
 from pdataviewer.parsers.biomarkers import parse_biomarkers
 from pdataviewer.parsers.cohort_race import parse_counts
 from pdataviewer.parsers.cohorts import parse_metadata
-from pdataviewer.parsers.concepts import RawMapping, parse_cdm
+from pdataviewer.parsers.concepts import parse_cdm
 from pdataviewer.parsers.longitudinal import parse_longitudinal
 
 COHORTS = {"Study A": 17}

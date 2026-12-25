@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.parsers.longitudinal import LongitudinalRecord
+from pdataviewer.import_records import LongitudinalImportRecord
 
 
 class LongitudinalMeasurementRecord(TypedDict):
@@ -60,7 +60,7 @@ class LongitudinalRepository(BaseRepository):
         )
         return list(result.scalars().all())
 
-    async def import_measurements(self, records: list[LongitudinalRecord]) -> None:
+    async def import_measurements(self, records: list[LongitudinalImportRecord]) -> None:
         """Insert previously unseen cohort visits."""
         if not records:
             return
