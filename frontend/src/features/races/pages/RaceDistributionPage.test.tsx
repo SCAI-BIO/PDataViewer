@@ -49,7 +49,7 @@ beforeEach(() => {
 
 function setup() {
   return renderWithProviders(<RaceDistributionPage />, {
-    route: null,
+    route: "/races",
   });
 }
 

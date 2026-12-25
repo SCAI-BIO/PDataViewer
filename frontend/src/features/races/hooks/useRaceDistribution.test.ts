@@ -18,7 +18,7 @@ const COHORTS_URL = `${TEST_API_URL}/races/cohorts`;
 const DISTRIBUTION_URL = `${TEST_API_URL}/races/distribution`;
 
 function setup() {
-  const { wrapper } = createTestWrapper({ route: null });
+  const { wrapper } = createTestWrapper({ route: "/races" });
 
   return renderHook(useRaceDistribution, { wrapper });
 }

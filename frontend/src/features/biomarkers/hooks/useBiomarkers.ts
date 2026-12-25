@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import { useExplorationParams } from "@/hooks/useExplorationParams";
 import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
 import { biomarkerQueries } from "../queries";
@@ -17,13 +18,15 @@ interface MeasurementError {
 }
 
 export function useBiomarkers() {
-  const [selectedBiomarker, setSelectedBiomarker] = useState("");
-
-  const [selectedDiagnosisLabels, setSelectedDiagnosisLabels] = useState<
-    string[]
-  >([]);
+  const { params, updateParams } = useExplorationParams();
 
   const biomarkersQuery = useQuery(biomarkerQueries.biomarkers());
+  const availableBiomarkers = biomarkersQuery.data ?? EMPTY_NAMES;
+  const requestedBiomarker = params.get("biomarker") ?? "";
+  const selectedBiomarker = availableBiomarkers.includes(requestedBiomarker)
+    ? requestedBiomarker
+    : "";
+
   const cohortsQuery = useQuery(biomarkerQueries.cohorts(selectedBiomarker));
 
   const diagnosesQuery = useQuery(
@@ -53,11 +56,12 @@ export function useBiomarkers() {
       availableDiagnosisOptions.map((option) => [option.label, option]),
     );
 
-    return selectedDiagnosisLabels.flatMap((label) => {
+    return [...new Set(params.getAll("diagnosis"))].flatMap((label) => {
       const option = optionsByLabel.get(label);
       return option ? [option] : [];
     });
-  }, [availableDiagnosisOptions, selectedDiagnosisLabels]);
+  }, [availableDiagnosisOptions, params]);
+  const selectedDiagnosisLabels = selectedGroups.map((group) => group.label);
 
   const measurementQueries = useQueries({
     queries: selectedGroups.map(({ cohort, diagnosis }) =>
@@ -101,8 +105,7 @@ export function useBiomarkers() {
   function selectBiomarker(biomarker: string) {
     const normalized = biomarker.trim();
     if (normalized === selectedBiomarker) return;
-    setSelectedBiomarker(normalized);
-    setSelectedDiagnosisLabels([]);
+    updateParams({ biomarker: normalized || null, diagnosis: null });
   }
 
   function updateSelectedDiagnosisLabels(next: string[]) {
@@ -112,13 +115,7 @@ export function useBiomarkers() {
       ...new Set(next.filter((label) => available.has(label))),
     ];
 
-    setSelectedDiagnosisLabels((current) => {
-      const unchanged =
-        current.length === normalized.length &&
-        current.every((label, index) => label === normalized[index]);
-
-      return unchanged ? current : normalized;
-    });
+    updateParams({ diagnosis: normalized });
   }
 
   function retryFailedMeasurements() {
@@ -142,7 +139,7 @@ export function useBiomarkers() {
     selectedDiagnosisLabels,
     selectBiomarker,
     updateSelectedDiagnosisLabels,
-    availableBiomarkers: biomarkersQuery.data ?? EMPTY_NAMES,
+    availableBiomarkers,
     availableDiagnosisOptions,
     availableDiagnosisLabels,
     distributions,

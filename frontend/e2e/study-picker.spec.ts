@@ -65,6 +65,13 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
   await expect(page.getByText("2 selected")).toBeVisible();
   await expect(rankButton).toBeEnabled();
 
+  const draft = "/#/study-picker?variables=Age&variables=Motor+score";
+  await expect(page).toHaveURL(draft);
+  await page.reload();
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await expect(rankButton).toBeEnabled();
+  expect(network.apiRequests).not.toContain("POST /api/study-picker/rank");
+
   // Verify that the actual browser submits the selected variables.
   const [rankingRequest] = await Promise.all([
     page.waitForRequest(
@@ -79,6 +86,9 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
 
   expect(submittedVariables).toEqual(["Age", "Motor score"]);
 
+  await expect(results).toBeVisible();
+  await expect(page).toHaveURL(`${draft}&ranked=1`);
+  await page.reload();
   await expect(results).toBeVisible();
 
   await expect(
@@ -162,7 +172,7 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
   await followUpPage.close();
 
   // The original research selection remains available.
-  await expect(page).toHaveURL(/#\/study-picker$/);
+  await expect(page).toHaveURL(`${draft}&ranked=1`);
   await expect(results).toBeVisible();
   await expect(page.getByText("2 selected")).toBeVisible();
 
@@ -171,6 +181,7 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
 
   await expect(results).toBeHidden();
   await expect(page.getByText("1 selected")).toBeVisible();
+  await expect(page).toHaveURL("/#/study-picker?variables=Age");
 
   await rankButton.click();
 

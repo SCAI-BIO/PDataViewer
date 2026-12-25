@@ -10,8 +10,8 @@ import { createTestWrapper } from "@/test/render";
 
 import { useLongitudinal } from "./useLongitudinal";
 
-function setup() {
-  const { wrapper } = createTestWrapper({ route: null });
+function setup(route = "/longitudinal") {
+  const { wrapper } = createTestWrapper({ route });
 
   return renderHook(useLongitudinal, { wrapper });
 }
@@ -154,4 +154,16 @@ it("provides fallback data when initial queries fail", async () => {
   expect(result.current.colors).toEqual({});
   expect(result.current.selectedVariable).toBe("");
   expect(result.current.measurementsQuery.fetchStatus).toBe("idle");
+});
+
+it("does not fetch measurements for an unknown variable in a link", async () => {
+  const { result } = setup("/longitudinal?variable=Unknown");
+
+  await waitFor(() => {
+    expect(result.current.variablesQuery.isSuccess).toBe(true);
+  });
+
+  expect(result.current.selectedVariable).toBe("");
+  expect(result.current.measurementsQuery.fetchStatus).toBe("idle");
+  expect(result.current.measurementsQuery.isEnabled).toBe(false);
 });

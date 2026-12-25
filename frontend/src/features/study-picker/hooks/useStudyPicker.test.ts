@@ -17,8 +17,8 @@ import { useStudyPicker } from "./useStudyPicker";
 
 const RANK_URL = `${TEST_API_URL}/study-picker/rank`;
 
-function setup() {
-  const { wrapper } = createTestWrapper({ route: null });
+function setup(route = "/study-picker") {
+  const { wrapper } = createTestWrapper({ route });
 
   return renderHook(useStudyPicker, { wrapper });
 }
@@ -130,6 +130,9 @@ it("distinguishes empty ranking results from an unsubmitted selection", async ()
 
   const { result } = setup();
 
+  await waitFor(() =>
+    expect(result.current.variablesQuery.isSuccess).toBe(true),
+  );
   act(() => result.current.updateSelectedVariables(["Age"]));
   act(() => result.current.submitRanking());
 
@@ -150,6 +153,9 @@ it("exposes ranking errors and supports retrying", async () => {
 
   const { result } = setup();
 
+  await waitFor(() =>
+    expect(result.current.variablesQuery.isSuccess).toBe(true),
+  );
   act(() => result.current.updateSelectedVariables(mockVariables));
   act(() => result.current.submitRanking());
 
@@ -191,4 +197,19 @@ it("provides fallback data when initial queries fail", async () => {
   expect(result.current.availableVariables).toEqual([]);
   expect(result.current.metadata).toEqual({});
   expect(result.current.canRank).toBe(false);
+});
+
+it("does not automatically rank a partial selection from a stale link", async () => {
+  const { result } = setup(
+    "/study-picker?variables=Age&variables=Removed&variables=Age&ranked=1",
+  );
+  await waitFor(() =>
+    expect(result.current.selectedVariables).toEqual(["Age"]),
+  );
+  expect(result.current.hasSubmitted).toBe(false);
+  expect(result.current.rankingQuery.isEnabled).toBe(false);
+
+  act(() => result.current.submitRanking());
+  await waitFor(() => expect(result.current.rankingQuery.isSuccess).toBe(true));
+  expect(result.current.submittedVariables).toEqual(["Age"]);
 });

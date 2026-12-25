@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { useExplorationParams } from "@/hooks/useExplorationParams";
 import type { Metadata } from "@/lib/api/cohorts";
 import { cohortQueries } from "@/lib/queries/cohorts";
 
@@ -13,8 +13,7 @@ const EMPTY_RANKINGS: RankedCohort[] = [];
 const EMPTY_METADATA: Metadata = {};
 
 export function useStudyPicker() {
-  const [selectedVariables, setSelectedVariables] = useState<string[]>([]);
-  const [submittedVariables, setSubmittedVariables] = useState<string[]>([]);
+  const { params, updateParams } = useExplorationParams();
 
   const variablesQuery = useQuery({
     queryKey: ["study-picker", "variables"],
@@ -22,6 +21,18 @@ export function useStudyPicker() {
   });
 
   const metadataQuery = useQuery(cohortQueries.metadata());
+
+  const availableVariables = variablesQuery.data ?? EMPTY_VARIABLES;
+  const available = new Set(availableVariables);
+  const requested = [...new Set(params.getAll("variables"))];
+  const selectedVariables = requested.filter((name) => available.has(name));
+
+  // Never restore a ranking for a partial selection from a stale link.
+  const submittedVariables =
+    params.get("ranked") === "1" &&
+    selectedVariables.length === requested.length
+      ? selectedVariables
+      : EMPTY_VARIABLES;
 
   const rankingQuery = useQuery(
     studyPickerQueries.rankings(submittedVariables),
@@ -41,25 +52,18 @@ export function useStudyPicker() {
       );
 
     if (unchanged) return;
-    setSelectedVariables(normalized);
-    setSubmittedVariables([]);
+    updateParams({ variables: normalized, ranked: null });
   }
 
   function submitRanking() {
     if (selectedVariables.length === 0) return;
 
-    const isSameSelection =
-      selectedVariables.length === submittedVariables.length &&
-      selectedVariables.every(
-        (variable, index) => variable === submittedVariables[index],
-      );
-
-    if (isSameSelection) {
+    if (submittedVariables.length > 0) {
       void rankingQuery.refetch();
       return;
     }
 
-    setSubmittedVariables([...selectedVariables]);
+    updateParams({ variables: selectedVariables, ranked: "1" });
   }
 
   return {
@@ -67,7 +71,7 @@ export function useStudyPicker() {
     submittedVariables,
     updateSelectedVariables,
     submitRanking,
-    availableVariables: variablesQuery.data ?? EMPTY_VARIABLES,
+    availableVariables,
     metadata: metadataQuery.data ?? EMPTY_METADATA,
     rankings: rankingQuery.data ?? EMPTY_RANKINGS,
     canRank: selectedVariables.length > 0 && !rankingQuery.isFetching,

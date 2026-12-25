@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 function setup() {
-  return renderWithProviders(<BiomarkersPage />, { route: null });
+  return renderWithProviders(<BiomarkersPage />, { route: "/biomarkers" });
 }
 
 function failRequest(path: string) {

@@ -287,6 +287,8 @@ test("paginates dense mapping diagrams without losing connected variables", asyn
     .toBeLessThanOrEqual(1);
 
   await next.click();
+  await expect(page).toHaveURL("/#/mappings?modality=Demographics&page=2");
+  await page.reload();
 
   await expect(pagination.getByText("Page 2 of 2")).toBeVisible();
 
@@ -320,6 +322,7 @@ test("paginates dense mapping diagrams without losing connected variables", asyn
   await panel.getByRole("button", { name: "Close" }).click();
 
   await previous.click();
+  await expect(page).toHaveURL("/#/mappings?modality=Demographics");
 
   await expect(pagination.getByText("Page 1 of 2")).toBeVisible();
 
@@ -352,6 +355,7 @@ test("paginates dense mapping diagrams without losing connected variables", asyn
   ).toBeVisible();
 
   await expect(pagination).toBeHidden();
+  await expect(page).toHaveURL("/#/mappings?modality=Clinical");
 
   await demographics.click();
 

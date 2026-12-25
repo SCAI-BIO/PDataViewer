@@ -1,12 +1,14 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+
+import { useExplorationParams } from "@/hooks/useExplorationParams";
 
 import { raceQueries } from "../queries";
 
 const EMPTY_COHORTS: string[] = [];
 
 export function useRaceDistribution() {
-  const [selectedCohort, setSelectedCohort] = useState("");
+  const { params, updateParams } = useExplorationParams();
+  const selectedCohort = params.get("cohort") ?? "";
 
   const cohortsQuery = useQuery(raceQueries.cohorts());
   const availableCohorts = cohortsQuery.data ?? EMPTY_COHORTS;
@@ -21,7 +23,7 @@ export function useRaceDistribution() {
   const distributionQuery = useQuery(raceQueries.distribution(cohorts));
 
   function selectCohort(cohort: string) {
-    setSelectedCohort(cohort.trim());
+    updateParams({ cohort: cohort.trim() || null });
   }
 
   return {

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { useExplorationParams } from "@/hooks/useExplorationParams";
 import { cdmQueries } from "@/lib/queries/cdm";
 import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
@@ -51,11 +52,16 @@ function getRenderableChunks(chunks: readonly ChordChunk[]): ChordChunk[] {
 }
 
 export function useMappings() {
-  const [selectedModality, setSelectedModality] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
+  const { params, updateParams } = useExplorationParams();
 
   // Available modalities.
   const modalitiesQuery = useQuery(cdmQueries.modalities());
+
+  const modalities = modalitiesQuery.data ?? EMPTY_MODALITIES;
+  const requestedModality = params.get("modality") ?? "";
+  const selectedModality = modalities.includes(requestedModality)
+    ? requestedModality
+    : "";
 
   // Reuse the shared cohort metadata cache.
   const metadataQuery = useQuery({
@@ -83,6 +89,14 @@ export function useMappings() {
 
   const totalPages = chunks.length;
 
+  // Links use one-based pages. Ignore malformed and unsafe page numbers.
+  const page = params.get("page") ?? "";
+  const pageNumber = Number(page);
+  const pageIndex =
+    /^[1-9]\d*$/.test(page) && Number.isSafeInteger(pageNumber)
+      ? pageNumber - 1
+      : 0;
+
   // Keep the index valid if a refetch produces fewer pages.
   const currentPageIndex = Math.min(pageIndex, Math.max(0, totalPages - 1));
 
@@ -98,20 +112,19 @@ export function useMappings() {
 
     if (normalized === selectedModality) return;
 
-    setSelectedModality(normalized);
-    setPageIndex(0);
+    updateParams({ modality: normalized || null, page: null });
   }
 
   function goToPreviousPage() {
     if (!canGoPrevious) return;
 
-    setPageIndex(currentPageIndex - 1);
+    goToPage(currentPageIndex - 1);
   }
 
   function goToNextPage() {
     if (!canGoNext) return;
 
-    setPageIndex(currentPageIndex + 1);
+    goToPage(currentPageIndex + 1);
   }
 
   function goToPage(index: number) {
@@ -119,7 +132,7 @@ export function useMappings() {
       return;
     }
 
-    setPageIndex(index);
+    updateParams({ page: index === 0 ? null : String(index + 1) });
   }
 
   const hasMappings = totalPages > 0;
@@ -130,7 +143,7 @@ export function useMappings() {
     selectModality,
 
     // Available options
-    modalities: modalitiesQuery.data ?? EMPTY_MODALITIES,
+    modalities,
 
     // Cohort colors
     cohortColors: metadataQuery.data ?? EMPTY_COLORS,
