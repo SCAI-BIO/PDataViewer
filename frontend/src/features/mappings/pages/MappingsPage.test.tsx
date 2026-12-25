@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vitest";
 
+import { cdmQueries } from "@/lib/queries/cdm";
 import { mockChordData, TEST_API_URL } from "@/test/mocks/handlers";
 import { server } from "@/test/mocks/server";
 import { renderWithProviders } from "@/test/render";
@@ -338,7 +339,7 @@ it("preserves available modalities when refreshing fails", async () => {
 
   await act(async () => {
     await queryClient.invalidateQueries({
-      queryKey: mappingsQueries.modalities().queryKey,
+      queryKey: cdmQueries.modalities().queryKey,
     });
   });
 

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import type { Metadata } from "@/lib/api/cohorts";
+import { cdmQueries } from "@/lib/queries/cdm";
+import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
 import { mappingsQueries } from "../queries";
 import { prepareChordData } from "../utils/chord-data";
@@ -23,18 +24,6 @@ const EMPTY_PREPARED: PreparedChordData = {
     oversizedComponents: 0,
   },
 };
-
-/**
- * Extract cohort colors from shared metadata.
- *
- * TanStack Query applies select per observer, so the
- * underlying metadata cache retains its original shape.
- */
-function selectCohortColors(metadata: Metadata): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(metadata).map(([cohort, values]) => [cohort, values.color]),
-  );
-}
 
 /**
  * Prepare only nodes involved in resolved connections
@@ -66,11 +55,11 @@ export function useMappings() {
   const [pageIndex, setPageIndex] = useState(0);
 
   // Available modalities.
-  const modalitiesQuery = useQuery(mappingsQueries.modalities());
+  const modalitiesQuery = useQuery(cdmQueries.modalities());
 
   // Reuse the shared cohort metadata cache.
   const metadataQuery = useQuery({
-    ...mappingsQueries.metadata(),
+    ...cohortQueries.metadata(),
     select: selectCohortColors,
   });
 

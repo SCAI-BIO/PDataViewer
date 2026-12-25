@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchMetadata, type Metadata } from "@/lib/api/cohorts";
+import type { Metadata } from "@/lib/api/cohorts";
+import { cohortQueries } from "@/lib/queries/cohorts";
 
 import { fetchStudyPickerVariables } from "../api";
 import { studyPickerQueries } from "../queries";
@@ -20,10 +21,7 @@ export function useStudyPicker() {
     queryFn: ({ signal }) => fetchStudyPickerVariables(signal),
   });
 
-  const metadataQuery = useQuery({
-    queryKey: ["cohorts", "metadata"],
-    queryFn: ({ signal }) => fetchMetadata(signal),
-  });
+  const metadataQuery = useQuery(cohortQueries.metadata());
 
   const rankingQuery = useQuery(
     studyPickerQueries.rankings(submittedVariables),
