@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
-import { fetchMetadata, type Metadata } from "@/lib/api/cohorts";
+import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
 import { biomarkerQueries } from "../queries";
 import type { BiomarkerDiagnosisOption, BiomarkerDistribution } from "../types";
@@ -14,12 +14,6 @@ const EMPTY_COLORS: Readonly<Record<string, string>> = {};
 interface MeasurementError {
   readonly label: string;
   readonly message: string;
-}
-
-function selectCohortColors(metadata: Metadata): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(metadata).map(([cohort, values]) => [cohort, values.color]),
-  );
 }
 
 export function useBiomarkers() {
@@ -37,8 +31,7 @@ export function useBiomarkers() {
   );
 
   const metadataQuery = useQuery({
-    queryKey: ["cohorts", "metadata"],
-    queryFn: ({ signal }) => fetchMetadata(signal),
+    ...cohortQueries.metadata(),
     select: selectCohortColors,
   });
 

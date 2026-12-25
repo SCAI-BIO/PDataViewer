@@ -8,19 +8,27 @@ import { ErrorState } from "@/components/feedback/ErrorState";
 import { LoadingState } from "@/components/feedback/LoadingState";
 import { PageHeader, PageLayout } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import type { CohortData } from "@/lib/api/cohorts";
+import type { CohortData, Metadata } from "@/lib/api/cohorts";
+import { cohortQueries } from "@/lib/queries/cohorts";
 
 import { CohortCard } from "../components/CohortCard";
 import { CohortsTable } from "../components/CohortsTable";
 import { useCohortsTable } from "../hooks/useCohortsTable";
-import { cohortQueries } from "../queries";
 
 const EMPTY_COHORTS: CohortData[] = [];
 
+function toCohortRows(metadata: Metadata): CohortData[] {
+  return Object.entries(metadata).map(([cohort, values]) => ({
+    cohort,
+    ...values,
+  }));
+}
+
 export function CohortsPage() {
-  const { data, isPending, isError, error, refetch } = useQuery(
-    cohortQueries.metadata(),
-  );
+  const { data, isPending, isError, error, refetch } = useQuery({
+    ...cohortQueries.metadata(),
+    select: toCohortRows,
+  });
 
   const [mobileTableView, setMobileTableView] = useState(false);
 

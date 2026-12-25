@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchMetadata, type Metadata } from "@/lib/api/cohorts";
+import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
 import { longitudinalQueries } from "../queries";
 import { groupRetentionByCohort } from "../utils/retention";
@@ -9,12 +9,6 @@ import { groupRetentionByCohort } from "../utils/retention";
 const EMPTY_VARIABLES: string[] = [];
 const EMPTY_COLORS: Readonly<Record<string, string>> = {};
 const DEFAULT_VARIABLE = "Study Visit";
-
-function selectCohortColors(metadata: Metadata): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(metadata).map(([cohort, values]) => [cohort, values.color]),
-  );
-}
 
 export function useLongitudinal() {
   const [userSelection, setUserSelection] = useState<string | null>(null);
@@ -31,8 +25,7 @@ export function useLongitudinal() {
   });
 
   const metadataQuery = useQuery({
-    queryKey: ["cohorts", "metadata"],
-    queryFn: ({ signal }) => fetchMetadata(signal),
+    ...cohortQueries.metadata(),
     select: selectCohortColors,
   });
 

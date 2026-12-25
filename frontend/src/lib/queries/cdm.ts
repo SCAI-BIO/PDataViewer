@@ -1,21 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { fetchModalities, fetchVariables } from "@/lib/api/cdm";
-import { fetchCohorts, fetchMetadata } from "@/lib/api/cohorts";
 
-export const homeQueries = {
-  cohorts: () =>
-    queryOptions({
-      queryKey: ["cohorts", "list"],
-      queryFn: ({ signal }) => fetchCohorts(signal),
-    }),
-
-  metadata: () =>
-    queryOptions({
-      queryKey: ["cohorts", "metadata"],
-      queryFn: ({ signal }) => fetchMetadata(signal),
-    }),
-
+export const cdmQueries = {
   modalities: () =>
     queryOptions({
       queryKey: ["cdm", "modalities"],

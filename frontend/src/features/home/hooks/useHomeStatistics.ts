@@ -1,14 +1,15 @@
 import { useQueries } from "@tanstack/react-query";
 
-import { homeQueries } from "../queries";
+import { cdmQueries } from "@/lib/queries/cdm";
+import { cohortQueries } from "@/lib/queries/cohorts";
 
 export function useHomeStatistics() {
   const [cohorts, metadata, modalities, variables] = useQueries({
     queries: [
-      homeQueries.cohorts(),
-      homeQueries.metadata(),
-      homeQueries.modalities(),
-      homeQueries.variables(),
+      cohortQueries.list(),
+      cohortQueries.metadata(),
+      cdmQueries.modalities(),
+      cdmQueries.variables(),
     ],
   });
 

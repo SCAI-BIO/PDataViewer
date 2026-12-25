@@ -4,11 +4,11 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
+import { cohortQueries } from "@/lib/queries/cohorts";
 import { mockMetadata, TEST_API_URL } from "@/test/mocks/handlers";
 import { server } from "@/test/mocks/server";
 import { renderWithProviders } from "@/test/render";
 
-import { cohortQueries } from "../queries";
 import { CohortsPage } from "./CohortsPage";
 
 const METADATA_URL = `${TEST_API_URL}/cohorts/metadata`;
