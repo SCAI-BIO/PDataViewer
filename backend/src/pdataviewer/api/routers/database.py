@@ -11,13 +11,13 @@ from fastapi import (
 )
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from pdataviewer.api.dependencies import get_database_engine
+from pdataviewer.api.dependencies import get_current_user_payload, get_database_engine
 from pdataviewer.api.schemas import MessageResponse, UploadType
 from pdataviewer.api.services.imports import ImportValidationError, prepare_import
 from pdataviewer.api.tasks.import_tasks import process_import_background
 from pdataviewer.database.administration import recreate_database_schema
 
-router = APIRouter(prefix="/database", tags=["database"])
+router = APIRouter(prefix="/database", tags=["database"], dependencies=[Depends(get_current_user_payload)])
 
 
 @router.post(
