@@ -3,10 +3,9 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
-from pdataviewer.database.repositories.analytics import AnalyticsRepository
+from pdataviewer.database.repositories.analytics import AnalyticsRepository, ChordDiagramData
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
-from pdataviewer.database.typeddicts import ChordDiagramData
 from pdataviewer.parsers.concepts import parse_cdm
 
 

@@ -1,10 +1,20 @@
+from typing import TypedDict
+
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.database.typeddicts import LongitudinalMeasurementRecord
 from pdataviewer.parsers.longitudinal import LongitudinalRecord
+
+
+class LongitudinalMeasurementRecord(TypedDict):
+    id: int
+    months: float
+    variable: str
+    patientCount: int
+    totalPatientCount: int
+    cohort: str
 
 
 class LongitudinalRepository(BaseRepository):

@@ -5,8 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.cohorts import CohortRepository
-from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
-from pdataviewer.database.typeddicts import LongitudinalMeasurementRecord
+from pdataviewer.database.repositories.longitudinal import LongitudinalMeasurementRecord, LongitudinalRepository
 from pdataviewer.parsers.longitudinal import parse_longitudinal
 
 CSV_HEADER = b"months,cohort,patientCount,totalPatientCount\n"

@@ -72,7 +72,6 @@ PDataViewer/
 │   │       │   ├── repositories/
 │   │       │   ├── administration.py
 │   │       │   ├── import_utils.py
-│   │       │   └── typeddicts.py
 │   │       └── preprocessing/
 │   │           ├── biomarkers.py
 │   │           ├── common.py
