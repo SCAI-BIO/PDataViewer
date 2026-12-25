@@ -52,7 +52,12 @@ export function useStudyPicker() {
       );
 
     if (unchanged) return;
-    updateParams({ variables: normalized, ranked: null });
+
+    // The first edit after a ranking starts a new draft. Later edits reuse it.
+    updateParams(
+      { variables: normalized, ranked: null },
+      { replace: submittedVariables.length === 0 },
+    );
   }
 
   function submitRanking() {
@@ -63,7 +68,11 @@ export function useStudyPicker() {
       return;
     }
 
-    updateParams({ variables: selectedVariables, ranked: "1" });
+    // Replace the draft so Back returns directly to the previous ranking.
+    updateParams(
+      { variables: selectedVariables, ranked: "1" },
+      { replace: true },
+    );
   }
 
   return {

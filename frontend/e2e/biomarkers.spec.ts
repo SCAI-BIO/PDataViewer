@@ -62,6 +62,18 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
+test("Back skips individual diagnosis group edits", async ({ page }) => {
+  await selectBiomarker(page, "Age");
+  await selectGroup(page, HC);
+  await selectGroup(page, PD);
+  await expect(page.getByText("2 selected")).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL("/#/biomarkers");
+  await page.goForward();
+  await expect(page.getByText("2 selected")).toBeVisible();
+});
+
 test("compares biomarker distributions, exports an SVG and resets dependent selections", async ({
   page,
   network,

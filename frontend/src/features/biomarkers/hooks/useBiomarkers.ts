@@ -115,7 +115,7 @@ export function useBiomarkers() {
       ...new Set(next.filter((label) => available.has(label))),
     ];
 
-    updateParams({ diagnosis: normalized });
+    updateParams({ diagnosis: normalized }, { replace: true });
   }
 
   function retryFailedMeasurements() {

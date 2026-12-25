@@ -197,6 +197,31 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
   await expect(results).toBeHidden();
 });
 
+test("Back skips draft edits and restores the previous ranking", async ({
+  page,
+}) => {
+  const rank = page.getByRole("button", { name: "Rank cohorts" });
+  const results = page.getByRole("region", { name: "Cohort ranking results" });
+
+  await selectVariable(page, "Age");
+  await rank.click();
+  await expect(results).toBeVisible();
+
+  await selectVariable(page, "Motor score");
+  await page.getByRole("button", { name: "Remove Age" }).click();
+  await expect(results).toBeHidden();
+  await rank.click();
+  await expect(results).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL("/#/study-picker?variables=Age&ranked=1");
+  await expect(results).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL("/#/study-picker?variables=Motor+score&ranked=1");
+  await expect(results).toBeVisible();
+});
+
 test.describe("mobile ranking comparison", () => {
   test.skip(({ isMobile }) => !isMobile, "Mobile comparison only");
 
