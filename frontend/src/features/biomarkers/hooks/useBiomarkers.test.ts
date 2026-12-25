@@ -17,8 +17,8 @@ const PD = "Study A (PD Group)";
 const COMPLETE = "Study A (Complete)";
 const STUDY_B_PD = "Study B (PD Group)";
 
-function setup() {
-  const { wrapper } = createTestWrapper({ route: null });
+function setup(route = "/biomarkers") {
+  const { wrapper } = createTestWrapper({ route });
 
   return renderHook(useBiomarkers, { wrapper });
 }
@@ -230,4 +230,14 @@ it("does not request measurements when diagnosis options fail", async () => {
   expect(result.current.availableDiagnosisLabels).toEqual([]);
   expect(result.current.isLoadingDiagnosisOptions).toBe(false);
   expect(result.current.measurementQueries).toEqual([]);
+});
+
+it("restores only distinct available diagnosis groups in link order", async () => {
+  const params = new URLSearchParams({ biomarker: "Age" });
+  for (const label of [PD, "Removed", PD, HC])
+    params.append("diagnosis", label);
+  const { result } = setup(`/biomarkers?${params}`);
+  await waitFor(() => expect(result.current.distributions).toHaveLength(2));
+  expect(result.current.selectedDiagnosisLabels).toEqual([PD, HC]);
+  expect(result.current.measurementQueries).toHaveLength(2);
 });

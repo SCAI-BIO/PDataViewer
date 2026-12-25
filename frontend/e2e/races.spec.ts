@@ -103,6 +103,8 @@ test("filters race distributions by cohort, updates the chart and exports an SVG
 
   // Filter to Study A.
   await selectCohort(page, "Study A");
+  await expect(page).toHaveURL("/#/races?cohort=Study+A");
+  await page.reload();
 
   await expect(cohort).toHaveValue("Study A");
 
@@ -128,6 +130,10 @@ test("filters race distributions by cohort, updates the chart and exports an SVG
 
   // Switch directly to Study B.
   await selectCohort(page, "Study B");
+  await expect(page).toHaveURL("/#/races?cohort=Study+B");
+  await page.goBack();
+  await expect(cohort).toHaveValue("Study A");
+  await page.goForward();
 
   await expect(cohort).toHaveValue("Study B");
 

@@ -65,6 +65,13 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
   await expect(page.getByText("2 selected")).toBeVisible();
   await expect(rankButton).toBeEnabled();
 
+  const draft = "/#/study-picker?variables=Age&variables=Motor+score";
+  await expect(page).toHaveURL(draft);
+  await page.reload();
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await expect(rankButton).toBeEnabled();
+  expect(network.apiRequests).not.toContain("POST /api/study-picker/rank");
+
   // Verify that the actual browser submits the selected variables.
   const [rankingRequest] = await Promise.all([
     page.waitForRequest(
@@ -79,6 +86,9 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
 
   expect(submittedVariables).toEqual(["Age", "Motor score"]);
 
+  await expect(results).toBeVisible();
+  await expect(page).toHaveURL(`${draft}&ranked=1`);
+  await page.reload();
   await expect(results).toBeVisible();
 
   await expect(
@@ -162,7 +172,7 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
   await followUpPage.close();
 
   // The original research selection remains available.
-  await expect(page).toHaveURL(/#\/study-picker$/);
+  await expect(page).toHaveURL(`${draft}&ranked=1`);
   await expect(results).toBeVisible();
   await expect(page.getByText("2 selected")).toBeVisible();
 
@@ -171,6 +181,7 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
 
   await expect(results).toBeHidden();
   await expect(page.getByText("1 selected")).toBeVisible();
+  await expect(page).toHaveURL("/#/study-picker?variables=Age");
 
   await rankButton.click();
 
@@ -184,6 +195,31 @@ test("ranks selected variables and opens cohort-specific longitudinal measuremen
 
   await expect(rankButton).toBeDisabled();
   await expect(results).toBeHidden();
+});
+
+test("Back skips draft edits and restores the previous ranking", async ({
+  page,
+}) => {
+  const rank = page.getByRole("button", { name: "Rank cohorts" });
+  const results = page.getByRole("region", { name: "Cohort ranking results" });
+
+  await selectVariable(page, "Age");
+  await rank.click();
+  await expect(results).toBeVisible();
+
+  await selectVariable(page, "Motor score");
+  await page.getByRole("button", { name: "Remove Age" }).click();
+  await expect(results).toBeHidden();
+  await rank.click();
+  await expect(results).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL("/#/study-picker?variables=Age&ranked=1");
+  await expect(results).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL("/#/study-picker?variables=Motor+score&ranked=1");
+  await expect(results).toBeVisible();
 });
 
 test.describe("mobile ranking comparison", () => {

@@ -6,8 +6,8 @@ import { mockLongitudinalData } from "../src/test/mocks/handlers";
 
 import { expect, test } from "./fixtures";
 
-async function openPage(page: Page) {
-  await page.goto("/#/longitudinal");
+async function openPage(page: Page, search = "") {
+  await page.goto(`/#/longitudinal${search}`);
 
   await page
     .getByRole("button", {
@@ -346,4 +346,33 @@ test.describe("responsive longitudinal comparison", () => {
       )
       .toBeLessThanOrEqual(1);
   });
+});
+
+test("restores the variable from links, reloads and browser history", async ({
+  page,
+  network,
+}) => {
+  await openPage(page, "?keep=1&variable=Age");
+  const input = page.getByRole("combobox", { name: "Variable", exact: true });
+  await expect(input).toHaveValue("Age");
+  await expect(
+    page.getByRole("heading", { name: "Measurement availability: Age" }),
+  ).toBeVisible();
+  expect(network.apiRequests).not.toContain("GET /api/longitudinal/Study%20Visit");
+
+  await selectVariable(page, "Study Visit");
+  await expect(page).toHaveURL("/#/longitudinal?keep=1&variable=Study+Visit");
+  await page.reload();
+  await expect(input).toHaveValue("Study Visit");
+
+  await page.goBack();
+  await expect(input).toHaveValue("Age");
+  await page.goForward();
+  await expect(input).toHaveValue("Study Visit");
+
+  await page.getByRole("button", { name: "Clear variable selection" }).click();
+  await expect(page).toHaveURL("/#/longitudinal?keep=1&variable=");
+  await page.reload();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue("");
 });

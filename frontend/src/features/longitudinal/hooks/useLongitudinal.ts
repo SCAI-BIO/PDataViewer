@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { useExplorationParams } from "@/hooks/useExplorationParams";
 import { cohortQueries, selectCohortColors } from "@/lib/queries/cohorts";
 
 import { longitudinalQueries } from "../queries";
@@ -11,13 +11,19 @@ const EMPTY_COLORS: Readonly<Record<string, string>> = {};
 const DEFAULT_VARIABLE = "Study Visit";
 
 export function useLongitudinal() {
-  const [userSelection, setUserSelection] = useState<string | null>(null);
+  const { params, updateParams } = useExplorationParams();
   const variablesQuery = useQuery(longitudinalQueries.variables());
   const variables = variablesQuery.data ?? EMPTY_VARIABLES;
 
-  const selectedVariable =
-    userSelection ??
-    (variables.includes(DEFAULT_VARIABLE) ? DEFAULT_VARIABLE : "");
+  // An absent parameter uses the default. An empty one keeps the chart cleared.
+  const requestedVariable = params.get("variable") ?? DEFAULT_VARIABLE;
+  const selectedVariable = variables.includes(requestedVariable)
+    ? requestedVariable
+    : "";
+
+  function setUserSelection(variable: string | null) {
+    updateParams({ variable });
+  }
 
   const measurementsQuery = useQuery({
     ...longitudinalQueries.byVariable(selectedVariable),

@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 
 function setup() {
-  return renderWithProviders(<LongitudinalPage />, { route: null });
+  return renderWithProviders(<LongitudinalPage />, { route: "/longitudinal" });
 }
 
 function getVariableInput() {

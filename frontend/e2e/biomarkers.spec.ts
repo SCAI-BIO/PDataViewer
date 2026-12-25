@@ -62,6 +62,18 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
+test("Back skips individual diagnosis group edits", async ({ page }) => {
+  await selectBiomarker(page, "Age");
+  await selectGroup(page, HC);
+  await selectGroup(page, PD);
+  await expect(page.getByText("2 selected")).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL("/#/biomarkers");
+  await page.goForward();
+  await expect(page.getByText("2 selected")).toBeVisible();
+});
+
 test("compares biomarker distributions, exports an SVG and resets dependent selections", async ({
   page,
   network,
@@ -93,6 +105,12 @@ test("compares biomarker distributions, exports an SVG and resets dependent sele
 
   await selectGroup(page, HC);
   await selectGroup(page, PD);
+
+  const filters = new URLSearchParams({ biomarker: "Age" });
+  filters.append("diagnosis", HC);
+  filters.append("diagnosis", PD);
+  await expect(page).toHaveURL(`/#/biomarkers?${filters}`);
+  await page.reload();
 
   await expect(page.getByText("2 selected")).toBeVisible();
 
@@ -158,6 +176,7 @@ test("compares biomarker distributions, exports an SVG and resets dependent sele
 
   // Changing the biomarker must invalidate the previous comparison.
   await selectBiomarker(page, "Motor score");
+  await expect(page).toHaveURL("/#/biomarkers?biomarker=Motor+score");
 
   await expect(comparison).toBeHidden();
 

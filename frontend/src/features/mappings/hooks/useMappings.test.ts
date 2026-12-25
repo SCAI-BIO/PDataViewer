@@ -17,8 +17,8 @@ import { useMappings } from "./useMappings";
 
 const CHORD_URL = `${TEST_API_URL}/visualization/chords/`;
 
-function setup() {
-  const { wrapper } = createTestWrapper({ route: null });
+function setup(route = "/mappings") {
+  const { wrapper } = createTestWrapper({ route });
 
   return renderHook(useMappings, { wrapper });
 }
@@ -207,4 +207,30 @@ it("recovers from a failed mapping request", async () => {
     expect(result.current.chordQuery.isSuccess).toBe(true);
     expect(result.current.hasMappings).toBe(true);
   });
+});
+
+it.each([
+  ["0", 1],
+  ["1.5", 1],
+  ["2abc", 1],
+  ["2", 2],
+  ["999", 3],
+] as const)(
+  "restores a valid diagram page for page=%s",
+  async (page, expected) => {
+    server.use(
+      http.get(CHORD_URL, () => HttpResponse.json(createMultiPageGraph())),
+    );
+    const { result } = setup(`/mappings?modality=Demographics&page=${page}`);
+    await waitFor(() => expect(result.current.currentPage).toBe(expected));
+  },
+);
+
+it("ignores an unknown modality in a link", async () => {
+  const { result } = setup("/mappings?modality=Removed&page=2");
+  await waitFor(() =>
+    expect(result.current.modalities).toEqual(mockModalities),
+  );
+  expect(result.current.selectedModality).toBe("");
+  expect(result.current.chordQuery.isEnabled).toBe(false);
 });

@@ -46,7 +46,7 @@ const CHORD_URL = `${TEST_API_URL}/visualization/chords/`;
 type TestUser = ReturnType<typeof renderWithProviders>["user"];
 
 function setup() {
-  return renderWithProviders(<MappingsPage />, { route: null });
+  return renderWithProviders(<MappingsPage />, { route: "/mappings" });
 }
 
 function failRequest(url: string) {
