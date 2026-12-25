@@ -130,7 +130,7 @@ def extract_race_counts(cohorts: dict[str, pd.DataFrame], mappings: dict[str, di
 
 
 def write_race_counts(race_counts: pd.DataFrame, output_directory: Path) -> None:
-    """Write the single CSV expected by CohortRaceRepository.import_counts()."""
+    """Write the aggregated CSV consumed by the cohort race parser."""
     output_directory.mkdir(parents=True, exist_ok=True)
     race_counts.to_csv(output_directory / "race_counts.csv", index=False)
 

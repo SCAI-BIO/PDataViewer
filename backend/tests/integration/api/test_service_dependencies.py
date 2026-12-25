@@ -8,6 +8,8 @@ from pdataviewer.api.dependencies import database, services
 from pdataviewer.api.services.biomarkers import BiomarkerService
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.biomarkers import BiomarkerRepository
+from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.parsers.biomarkers import parse_biomarkers
 
 
 async def test_get_biomarker_service_uses_provided_repository(db_session: AsyncSession) -> None:
@@ -24,8 +26,13 @@ async def test_service_dependency_injection_reuses_repository_and_session(db_ses
     await db_session.commit()
     repository = database.get_biomarker_repository(db_session)
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_measurements(
-        b"participantNumber,cohort,measurement,diagnosis\n0,Study A,60,PD\n1,Study A,70,HC\n", variable_name="Age"
+        parse_biomarkers(
+            b"participantNumber,cohort,measurement,diagnosis\n0,Study A,60,PD\n1,Study A,70,HC\n",
+            variable_name="Age",
+            cohort_map=cohort_map,
+        )
     )
     await db_session.commit()
 

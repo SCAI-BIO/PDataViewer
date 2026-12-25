@@ -36,8 +36,7 @@ def get_analytics_repository(session: Annotated[AsyncSession, Depends(get_sessio
 
 def get_longitudinal_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> LongitudinalRepository:
     """Provide the longitudinal repository."""
-    cohort_repository = CohortRepository(session)
-    return LongitudinalRepository(session=session, cohort_repository=cohort_repository)
+    return LongitudinalRepository(session)
 
 
 def get_cohort_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> CohortRepository:
@@ -47,14 +46,12 @@ def get_cohort_repository(session: Annotated[AsyncSession, Depends(get_session)]
 
 def get_concept_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> ConceptRepository:
     """Provide the concept repository."""
-    cohort_repository = CohortRepository(session)
-    return ConceptRepository(session=session, cohort_repository=cohort_repository)
+    return ConceptRepository(session)
 
 
 def get_biomarker_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> BiomarkerRepository:
     """Provide the biomarker repository."""
-    cohort_repository = CohortRepository(session)
-    return BiomarkerRepository(session=session, cohort_repository=cohort_repository)
+    return BiomarkerRepository(session)
 
 
 def get_race_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> RaceRepository:

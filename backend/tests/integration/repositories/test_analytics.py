@@ -7,6 +7,7 @@ from pdataviewer.database.repositories.analytics import AnalyticsRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
 from pdataviewer.database.typeddicts import ChordDiagramData
+from pdataviewer.parsers.concepts import parse_cdm
 
 
 def chord_nodes(data: ChordDiagramData) -> list[tuple[str, str]]:
@@ -37,7 +38,7 @@ async def repository(db_session: AsyncSession) -> AnalyticsRepository:
 
 @pytest.fixture
 def concept_repository(db_session: AsyncSession) -> ConceptRepository:
-    return ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    return ConceptRepository(db_session)
 
 
 @pytest_asyncio.fixture
@@ -50,8 +51,16 @@ async def seeded_rankings(repository: AnalyticsRepository, concept_repository: C
         b"Unmapped,,No total score.,,\n"
     )
 
-    await concept_repository.import_cdm(contents, modality="Clinical")
-    await concept_repository.import_cdm(b"Feature,Study A,Study B\nAge,age_a,age_b\n", modality="Demographics")
+    cohort_map = await CohortRepository(concept_repository.session).get_name_to_id_map()
+    await concept_repository.import_cdm(
+        parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map
+    )
+    await concept_repository.import_cdm(
+        parse_cdm(
+            b"Feature,Study A,Study B\nAge,age_a,age_b\n", modality="Demographics", cohort_names=cohort_map.keys()
+        ),
+        cohort_map,
+    )
 
 
 async def test_rank_cohorts_calculates_coverage_and_sorts_results(
@@ -124,8 +133,16 @@ async def test_get_chord_diagram_builds_unique_cross_cohort_links(
         b'Solo,"solo_a, alternate_solo_a",,\n'
     )
 
-    await concept_repository.import_cdm(contents, modality="Clinical")
-    await concept_repository.import_cdm(b"Feature,Study A,Study C\nAge,other_a,other_c\n", modality="Demographics")
+    cohort_map = await CohortRepository(concept_repository.session).get_name_to_id_map()
+    await concept_repository.import_cdm(
+        parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map
+    )
+    await concept_repository.import_cdm(
+        parse_cdm(
+            b"Feature,Study A,Study C\nAge,other_a,other_c\n", modality="Demographics", cohort_names=cohort_map.keys()
+        ),
+        cohort_map,
+    )
     result = await repository.get_chord_diagram(" Clinical ")
 
     assert chord_nodes(result) == [
@@ -152,7 +169,13 @@ async def test_get_chord_diagram_builds_unique_cross_cohort_links(
 async def test_get_chord_diagram_excludes_single_cohort_mappings(
     repository: AnalyticsRepository, concept_repository: ConceptRepository
 ) -> None:
-    await concept_repository.import_cdm(b'Feature,Study A\nAge,"age_a, alternate_age_a"\n', modality="Demographics")
+    cohort_map = await CohortRepository(concept_repository.session).get_name_to_id_map()
+    await concept_repository.import_cdm(
+        parse_cdm(
+            b'Feature,Study A\nAge,"age_a, alternate_age_a"\n', modality="Demographics", cohort_names=cohort_map.keys()
+        ),
+        cohort_map,
+    )
 
     assert await repository.get_chord_diagram("Demographics") == {"nodes": [], "links": []}
 
@@ -190,9 +213,14 @@ async def test_analytics_normalizes_and_filters_legacy_mappings(
 async def test_get_chord_diagram_preserves_links_between_identically_named_variables(
     repository: AnalyticsRepository, concept_repository: ConceptRepository
 ) -> None:
+    cohort_map = await CohortRepository(concept_repository.session).get_name_to_id_map()
     await concept_repository.import_cdm(
-        b"Feature,Study A,Study B,Study C,Study D\nAge,age,age,,\nAge at diagnosis,,,age,onset_age\n",
-        modality="Demographics",
+        parse_cdm(
+            b"Feature,Study A,Study B,Study C,Study D\nAge,age,age,,\nAge at diagnosis,,,age,onset_age\n",
+            modality="Demographics",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
     result = await repository.get_chord_diagram("Demographics")
 

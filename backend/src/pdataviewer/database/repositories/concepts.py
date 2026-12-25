@@ -1,43 +1,13 @@
-from collections.abc import Collection
-from dataclasses import dataclass
-from typing import Any
-
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from pdataviewer.database.import_utils import (
-    MISSING_TOTAL_SCORE,
-    is_missing_scalar,
-    read_csv_bytes,
-    require_columns,
-    required_string,
-)
 from pdataviewer.database.models import Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.base import BaseRepository
-from pdataviewer.database.repositories.cohorts import CohortRepository
-
-DEFAULT_IGNORED_CDM_COLUMNS = frozenset(
-    {"Feature", "CURIE", "Definition", "Synonyms", "OMOP", "UMLS", "UK Biobank", "Rank"}
-)
-
-
-@dataclass(frozen=True, slots=True)
-class RawMapping:
-    """A validated mapping before database identifiers are resolved."""
-
-    cdm_variable: str
-    cohort_name: str
-    cohort_variable: str
+from pdataviewer.parsers.concepts import ParsedCDM, RawMapping
 
 
 class ConceptRepository(BaseRepository):
     """Read and import concepts and mappings."""
-
-    def __init__(self, session: AsyncSession, cohort_repository: CohortRepository) -> None:
-        super().__init__(session)
-        self.cohort_repository = cohort_repository
 
     async def get_modalities(self) -> list[str]:
         """Return all distinct mapping modalities."""
@@ -54,62 +24,23 @@ class ConceptRepository(BaseRepository):
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
-    async def import_cdm(
-        self, csv_data: bytes, modality: str, columns_to_ignore: Collection[str] | None = None
-    ) -> None:
-        """Import one CDM modality and its cohort mappings."""
-        modality = required_string(modality, field_name="modality")
-        dataframe = read_csv_bytes(csv_data, source_name=f"{modality} CDM CSV", dtype=str)
-        require_columns(dataframe, {"Feature"}, source_name=f"{modality} CDM CSV")
-        ignored_columns = set(DEFAULT_IGNORED_CDM_COLUMNS if columns_to_ignore is None else columns_to_ignore)
-
-        cohort_map = await self.cohort_repository.get_name_to_id_map()
-        valid_cohort_columns = [
-            column for column in dataframe.columns if column not in ignored_columns and column in cohort_map
-        ]
-
-        cdm_variables = self._extract_cdm_variables(dataframe)
-
-        if not cdm_variables:
+    async def import_cdm(self, parsed: ParsedCDM, cohort_map: dict[str, int]) -> None:
+        """Persist a modality using the same cohort identifiers used during parsing."""
+        if not parsed.variables:
             return
 
-        await self._insert_cdm_concepts(cdm_variables)
-        cdm_concept_map = await self._get_cdm_concept_map(cdm_variables)
-
-        cohort_concepts, raw_mappings = self._collect_cohort_mappings(
-            dataframe=dataframe,
-            valid_cohort_columns=valid_cohort_columns,
-            cohort_map=cohort_map,
-            cdm_concept_map=cdm_concept_map,
-        )
-
+        await self._insert_cdm_concepts(parsed.variables)
+        cdm_concept_map = await self._get_cdm_concept_map(parsed.variables)
+        cohort_concepts = {(mapping.cohort_variable, cohort_map[mapping.cohort_name]) for mapping in parsed.mappings}
         await self._insert_cohort_concepts(cohort_concepts)
         cohort_concept_map = await self._get_cohort_concept_map(cohort_concepts)
-
         await self._insert_mappings(
-            raw_mappings=raw_mappings,
-            modality=modality,
+            raw_mappings=parsed.mappings,
+            modality=parsed.modality,
             cohort_map=cohort_map,
             cdm_concept_map=cdm_concept_map,
             cohort_concept_map=cohort_concept_map,
         )
-
-    @staticmethod
-    def _extract_cdm_variables(dataframe: pd.DataFrame) -> list[str]:
-        variables: list[str] = []
-        seen: set[str] = set()
-
-        for value in dataframe["Feature"]:
-            if is_missing_scalar(value):
-                continue
-
-            variable = str(value).strip()
-
-            if variable and variable not in seen:
-                seen.add(variable)
-                variables.append(variable)
-
-        return variables
 
     async def _insert_cdm_concepts(self, variables: list[str]) -> None:
         concepts = [
@@ -126,54 +57,6 @@ class ConceptRepository(BaseRepository):
             )
         )
         return {variable: concept_id for variable, concept_id in result.all()}
-
-    @classmethod
-    def _collect_cohort_mappings(
-        cls,
-        *,
-        dataframe: pd.DataFrame,
-        valid_cohort_columns: list[str],
-        cohort_map: dict[str, int],
-        cdm_concept_map: dict[str, int],
-    ) -> tuple[set[tuple[str, int]], set[RawMapping]]:
-        column_indices = {column: index for index, column in enumerate(dataframe.columns)}
-        feature_index = column_indices["Feature"]
-
-        cohort_concepts: set[tuple[str, int]] = set()
-        raw_mappings: set[RawMapping] = set()
-
-        for row in dataframe.itertuples(index=False, name=None):
-            feature_value = row[feature_index]
-
-            if is_missing_scalar(feature_value):
-                continue
-
-            cdm_variable = str(feature_value).strip()
-
-            if cdm_variable not in cdm_concept_map:
-                continue
-
-            for cohort_name in valid_cohort_columns:
-                cohort_id = cohort_map[cohort_name]
-                cell_value = row[column_indices[cohort_name]]
-
-                for cohort_variable in cls._split_mapping_values(cell_value):
-                    cohort_concepts.add((cohort_variable, cohort_id))
-                    raw_mappings.add(
-                        RawMapping(cdm_variable=cdm_variable, cohort_name=cohort_name, cohort_variable=cohort_variable)
-                    )
-
-        return cohort_concepts, raw_mappings
-
-    @staticmethod
-    def _split_mapping_values(value: Any) -> list[str]:
-        if is_missing_scalar(value):
-            return []
-
-        parts = (part.strip() for part in str(value).split(","))
-        return list(
-            dict.fromkeys(part for part in parts if part and part.casefold() != MISSING_TOTAL_SCORE.casefold())
-        )
 
     async def _insert_cohort_concepts(self, concepts: set[tuple[str, int]]) -> None:
         if not concepts:

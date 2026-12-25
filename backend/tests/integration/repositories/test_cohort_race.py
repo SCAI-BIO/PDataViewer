@@ -8,6 +8,7 @@ from pdataviewer.database.models import Cohort, CohortRace
 from pdataviewer.database.repositories.cohort_race import CohortRaceRepository, RaceDistributionRow
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.race import RaceRepository
+from pdataviewer.parsers.cohort_race import parse_counts
 
 CSV_HEADER = b"cohort,race,selected_count,valid_count,unknown_count,missing_count\n"
 
@@ -53,7 +54,7 @@ async def test_empty_database_returns_empty_results(repository: CohortRaceReposi
 
 async def test_import_counts_persists_all_fields(repository: CohortRaceRepository, db_engine: AsyncEngine) -> None:
     contents = CSV_HEADER + (b" Study A , White ,6,10,2,1\nStudy A,Asian,4,11,1,1\nStudy B,White,2,7,1,2\n")
-    await repository.import_counts(contents)
+    await repository.import_counts(parse_counts(contents))
 
     await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
@@ -82,7 +83,7 @@ async def test_import_counts_persists_all_fields(repository: CohortRaceRepositor
 async def test_get_distribution_aggregates_and_filters_cohorts(
     repository: CohortRaceRepository, db_session: AsyncSession
 ) -> None:
-    await repository.import_counts(SAMPLE_COUNTS)
+    await repository.import_counts(parse_counts(SAMPLE_COUNTS))
     await RaceRepository(db_session).ensure_categories(["Native Hawaiian or Other Pacific Islander"])
 
     assert await repository.get_cohort_names() == ["Study A", "Study B"]
@@ -118,11 +119,11 @@ async def test_import_counts_updates_existing_records(
 ) -> None:
     original = CSV_HEADER + (b"Study A,White,6,10,2,1\nStudy A,Asian,4,11,1,1\nStudy B,White,2,7,1,2\n")
     updated = CSV_HEADER + (b"Study A,White,3,9,3,2\nStudy B,Black or African American,1,7,0,3\n")
-    await repository.import_counts(original)
+    await repository.import_counts(parse_counts(original))
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
-    await repository.import_counts(updated)
-    await repository.import_counts(updated)
+    await repository.import_counts(parse_counts(updated))
+    await repository.import_counts(parse_counts(updated))
 
     assert await repository.get_distribution(["Study A"]) == [
         RaceDistributionRow("Asian", 4, 11, 1, 1),
@@ -148,9 +149,9 @@ async def test_import_counts_updates_existing_records(
 
 
 async def test_import_counts_handles_header_only_csv(repository: CohortRaceRepository) -> None:
-    await repository.import_counts(SAMPLE_COUNTS)
+    await repository.import_counts(parse_counts(SAMPLE_COUNTS))
     original = await repository.get_distribution()
-    await repository.import_counts(CSV_HEADER)
+    await repository.import_counts(parse_counts(CSV_HEADER))
 
     assert await repository.get_distribution() == original
 
@@ -166,7 +167,7 @@ async def test_import_counts_rejects_invalid_csv(
     repository: CohortRaceRepository, contents: bytes, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        await repository.import_counts(contents)
+        await repository.import_counts(parse_counts(contents))
 
     assert await repository.get_distribution() == []
 
@@ -193,7 +194,7 @@ async def test_import_counts_rejects_invalid_rows_atomically(
     contents = CSV_HEADER + b"Study A,White,6,10,2,1\n" + invalid_row
 
     with pytest.raises(ValueError, match=rf"row 3: {message}"):
-        await repository.import_counts(contents)
+        await repository.import_counts(parse_counts(contents))
 
     assert await repository.get_distribution() == []
     assert await RaceRepository(db_session).get_all() == []
@@ -206,7 +207,7 @@ async def test_import_counts_rejects_duplicate_cohort_race_pairs(
     contents = CSV_HEADER + b"Study A,White,6,10,2,1\n" + duplicate_row
 
     with pytest.raises(ValueError, match="row 3: Duplicate cohort/race: Study A/White"):
-        await repository.import_counts(contents)
+        await repository.import_counts(parse_counts(contents))
 
     assert await repository.get_distribution() == []
     assert await RaceRepository(db_session).get_all() == []
@@ -215,21 +216,21 @@ async def test_import_counts_rejects_duplicate_cohort_race_pairs(
 async def test_import_counts_rolls_back_unknown_cohorts(
     repository: CohortRaceRepository, db_session: AsyncSession
 ) -> None:
-    await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
+    await repository.import_counts(parse_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n"))
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
     await db_session.commit()
     contents = CSV_HEADER + (b"Study A,White,8,10,2,1\nUnknown Study,Asian,4,10,0,0\n")
 
     with pytest.raises(ValueError, match="row 3: Unknown cohort: Unknown Study"):
-        await repository.import_counts(contents)
+        await repository.import_counts(parse_counts(contents))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_distribution() == [RaceDistributionRow("White", 6, 10, 2, 1)]
     assert await race_repository.get_name_to_id_map() == original_ids
 
-    await repository.import_counts(CSV_HEADER + b"Study A,Asian,4,10,0,0\n")
+    await repository.import_counts(parse_counts(CSV_HEADER + b"Study A,Asian,4,10,0,0\n"))
 
     assert await repository.get_distribution() == [
         RaceDistributionRow("White", 6, 10, 2, 1),
@@ -240,21 +241,21 @@ async def test_import_counts_rolls_back_unknown_cohorts(
 async def test_import_counts_rolls_back_database_errors(
     repository: CohortRaceRepository, db_session: AsyncSession
 ) -> None:
-    await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n")
+    await repository.import_counts(parse_counts(CSV_HEADER + b"Study A,White,6,10,2,1\n"))
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
     await db_session.commit()
     contents = CSV_HEADER + (b"Study A,White,8,10,2,1\nStudy B,Asian,4,2147483648,0,0\n")
 
     with pytest.raises(DataError):
-        await repository.import_counts(contents)
+        await repository.import_counts(parse_counts(contents))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_distribution() == [RaceDistributionRow("White", 6, 10, 2, 1)]
     assert await race_repository.get_name_to_id_map() == original_ids
 
-    await repository.import_counts(CSV_HEADER + b"Study A,White,8,10,2,1\n")
+    await repository.import_counts(parse_counts(CSV_HEADER + b"Study A,White,8,10,2,1\n"))
 
     assert await repository.get_distribution() == [RaceDistributionRow("White", 8, 10, 2, 1)]
 
@@ -342,7 +343,7 @@ async def test_database_enforces_foreign_keys(
 async def test_deleting_cohort_cascades_to_race_counts(
     repository: CohortRaceRepository, db_session: AsyncSession
 ) -> None:
-    await repository.import_counts(CSV_HEADER + b"Study A,White,6,10,0,0\n" + b"Study B,White,2,7,0,0\n")
+    await repository.import_counts(parse_counts(CSV_HEADER + b"Study A,White,6,10,0,0\n" + b"Study B,White,2,7,0,0\n"))
     race_repository = RaceRepository(db_session)
     original_ids = await race_repository.get_name_to_id_map()
     await db_session.execute(delete(Cohort).where(Cohort.name == "Study A"))

@@ -7,12 +7,13 @@ from sqlalchemy.orm import aliased
 
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.cohorts import CohortRepository
-from pdataviewer.database.repositories.concepts import ConceptRepository, RawMapping
+from pdataviewer.database.repositories.concepts import ConceptRepository
+from pdataviewer.parsers.concepts import RawMapping, parse_cdm
 
 
 @pytest.fixture
 def repository(db_session: AsyncSession) -> ConceptRepository:
-    return ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    return ConceptRepository(db_session)
 
 
 @pytest_asyncio.fixture
@@ -60,13 +61,12 @@ async def test_import_cdm_persists_concepts_and_mappings(
         b'Score,"Motor A, Motor B",Motor B,unknown_score,2,Score definition\n'
     )
 
-    await repository.import_cdm(contents, modality=" Clinical ")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(parse_cdm(contents, modality=" Clinical ", cohort_names=cohort_map.keys()), cohort_map)
 
     await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
-        verification_repository = ConceptRepository(
-            session=verification_session, cohort_repository=CohortRepository(verification_session)
-        )
+        verification_repository = ConceptRepository(verification_session)
 
         concepts = (await verification_session.scalars(select(Concept))).all()
 
@@ -105,7 +105,8 @@ async def test_import_cdm_preserves_numeric_looking_identifiers(
 ) -> None:
     contents = b"Feature,Study A,Study B\n007,00123,\n7,123,0042\n"
 
-    await repository.import_cdm(contents, modality="Clinical")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map)
 
     assert sorted(await read_mappings(db_session)) == [
         ("007", "Study A", "00123", "Clinical"),
@@ -127,7 +128,10 @@ async def test_import_cdm_handles_missing_and_duplicate_mapping_values(
         b"Empty, ,NO TOTAL SCORE.\n"
     )
 
-    await repository.import_cdm(contents, modality="Demographics")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(contents, modality="Demographics", cohort_names=cohort_map.keys()), cohort_map
+    )
     assert await repository.get_variable_names(ConceptSource.CDM) == ["Age", "Empty", "Score"]
     assert await repository.get_variable_names(ConceptSource.COHORT) == ["Age A", "Age B"]
 
@@ -146,7 +150,10 @@ async def test_import_cdm_ignores_default_metadata_columns(
 
     contents = b"Feature,Study A,Rank,Definition\nAge,age,2,Age definition\n"
 
-    await repository.import_cdm(contents, modality="Demographics")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(contents, modality="Demographics", cohort_names=cohort_map.keys()), cohort_map
+    )
 
     assert await repository.get_variable_names(ConceptSource.COHORT) == ["age"]
     assert await read_mappings(db_session) == [("Age", "Study A", "age", "Demographics")]
@@ -157,14 +164,21 @@ async def test_import_cdm_respects_custom_ignored_columns(
 ) -> None:
     contents = b"Feature,Study A,Study B\nAge,age_a,age_b\n"
 
-    await repository.import_cdm(contents, modality="Demographics", columns_to_ignore={"Study B"})
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(contents, modality="Demographics", columns_to_ignore={"Study B"}, cohort_names=cohort_map.keys()),
+        cohort_map,
+    )
     assert await repository.get_variable_names(ConceptSource.COHORT) == ["age_a"]
     assert await read_mappings(db_session) == [("Age", "Study A", "age_a", "Demographics")]
 
 
 async def test_import_cdm_without_registered_cohorts(repository: ConceptRepository, db_session: AsyncSession) -> None:
     contents = b"Feature,Study A\nAge,age\n"
-    await repository.import_cdm(contents, modality="Demographics")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(contents, modality="Demographics", cohort_names=cohort_map.keys()), cohort_map
+    )
 
     assert await repository.get_variable_names(ConceptSource.CDM) == ["Age"]
     assert await repository.get_variable_names(ConceptSource.COHORT) == []
@@ -176,7 +190,8 @@ async def test_import_cdm_without_registered_cohorts(repository: ConceptReposito
 async def test_import_cdm_handles_empty_features(
     repository: ConceptRepository, db_session: AsyncSession, cohort_ids: dict[str, int], contents: bytes
 ) -> None:
-    await repository.import_cdm(contents, modality="Clinical")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map)
 
     assert await repository.get_variable_names() == []
     assert await repository.get_modalities() == []
@@ -187,18 +202,21 @@ async def test_import_cdm_is_idempotent_and_preserves_distinct_modalities(
     repository: ConceptRepository, db_session: AsyncSession, cohort_ids: dict[str, int]
 ) -> None:
     contents = b"Feature,Study A\nAge,age\n"
-    await repository.import_cdm(contents, modality="Clinical")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map)
     original_concepts = (await db_session.scalars(select(Concept))).all()
     original_ids = {concept.id for concept in original_concepts}
 
     assert len(original_ids) == 2
 
-    await repository.import_cdm(contents, modality="Clinical")
+    await repository.import_cdm(parse_cdm(contents, modality="Clinical", cohort_names=cohort_map.keys()), cohort_map)
     mappings = await read_mappings(db_session)
 
     assert mappings == [("Age", "Study A", "age", "Clinical")]
 
-    await repository.import_cdm(contents, modality="Demographics")
+    await repository.import_cdm(
+        parse_cdm(contents, modality="Demographics", cohort_names=cohort_map.keys()), cohort_map
+    )
     concepts = (await db_session.scalars(select(Concept))).all()
 
     assert len(concepts) == 2
@@ -223,8 +241,9 @@ async def test_import_cdm_is_idempotent_and_preserves_distinct_modalities(
 async def test_import_cdm_rejects_invalid_input(
     repository: ConceptRepository, db_session: AsyncSession, contents: bytes, modality: str, message: str
 ) -> None:
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(ValueError, match=message):
-        await repository.import_cdm(contents, modality=modality)
+        await repository.import_cdm(parse_cdm(contents, modality=modality, cohort_names=cohort_map.keys()), cohort_map)
 
     assert await repository.get_variable_names() == []
     assert await read_mappings(db_session) == []
@@ -256,15 +275,18 @@ async def test_import_cdm_rolls_back_concepts_when_mapping_insert_fails(
         text("ALTER TABLE mappings ADD CONSTRAINT test_reject_modality CHECK (modality <> 'Rejected')")
     )
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(IntegrityError, match="test_reject_modality"):
-        await repository.import_cdm(contents, modality="Rejected")
+        await repository.import_cdm(
+            parse_cdm(contents, modality="Rejected", cohort_names=cohort_map.keys()), cohort_map
+        )
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_variable_names() == []
     assert await read_mappings(db_session) == []
 
-    await repository.import_cdm(contents, modality="Rejected")
+    await repository.import_cdm(parse_cdm(contents, modality="Rejected", cohort_names=cohort_map.keys()), cohort_map)
 
     assert await read_mappings(db_session) == [("Age", "Study A", "age", "Rejected")]
 

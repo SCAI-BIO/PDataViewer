@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
+from pdataviewer.parsers.longitudinal import parse_longitudinal
 
 LONGITUDINAL_ENDPOINT = "/longitudinal/"
 CSV_HEADER = b"months,cohort,patientCount,totalPatientCount\n"
@@ -45,15 +46,22 @@ async def seeded_longitudinal(db_session: AsyncSession) -> None:
 
     await db_session.commit()
 
-    repository = LongitudinalRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    repository = LongitudinalRepository(db_session)
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_measurements(
-        CSV_HEADER + (b"0,Study C,20,30\n0,Study A,70,100\n"), variable_name="Motor score"
+        parse_longitudinal(
+            CSV_HEADER + (b"0,Study C,20,30\n0,Study A,70,100\n"), variable_name="Motor score", cohort_map=cohort_map
+        )
     )
 
     await repository.import_measurements(
-        CSV_HEADER + (b"12,Study B,42,60\n6.5,Study A,85,100\n0,Study B,60,60\n12,Study A,0,100\n0,Study A,100,100\n"),
-        variable_name="Age",
+        parse_longitudinal(
+            CSV_HEADER
+            + (b"12,Study B,42,60\n6.5,Study A,85,100\n0,Study B,60,60\n12,Study A,0,100\n0,Study A,100,100\n"),
+            variable_name="Age",
+            cohort_map=cohort_map,
+        )
     )
     await db_session.commit()
 

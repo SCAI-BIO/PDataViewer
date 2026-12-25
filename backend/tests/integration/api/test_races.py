@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.cohort_race import CohortRaceRepository
 from pdataviewer.database.repositories.race import RaceRepository
+from pdataviewer.parsers.cohort_race import parse_counts
 
 RACES_ENDPOINT = "/races/"
 DISTRIBUTION_ENDPOINT = "/races/distribution"
@@ -59,13 +60,15 @@ async def seeded_races(db_session: AsyncSession) -> None:
     repository = CohortRaceRepository(db_session)
 
     await repository.import_counts(
-        CSV_HEADER
-        + (
-            b"Study A,White,6,10,2,1\n"
-            b"Study A,Asian,4,11,1,1\n"
-            b"Study B,White,2,7,1,2\n"
-            b"Study B,Asian,4,8,0,2\n"
-            b"Study B,Black or African American,0,9,0,1\n"
+        parse_counts(
+            CSV_HEADER
+            + (
+                b"Study A,White,6,10,2,1\n"
+                b"Study A,Asian,4,11,1,1\n"
+                b"Study B,White,2,7,1,2\n"
+                b"Study B,Asian,4,8,0,2\n"
+                b"Study B,Black or African American,0,9,0,1\n"
+            )
         )
     )
     await race_repository.ensure_categories(["Native Hawaiian or Other Pacific Islander"])

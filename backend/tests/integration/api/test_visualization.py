@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
+from pdataviewer.parsers.concepts import parse_cdm
 
 CHORDS_ENDPOINT = "/visualization/chords/"
 
@@ -21,20 +22,39 @@ async def seeded_cdm(db_session: AsyncSession) -> None:
     )
 
     await db_session.commit()
-    repository = ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    repository = ConceptRepository(db_session)
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_cdm(
-        b"Feature,Study A,Study B,Study C\n"
-        b'Age,"age_a, alternate_age_a",age_b,\n'
-        b"Age alias,age_a,age_b,\n"
-        b"Score,,score_b,score_c\n"
-        b'Solo,"solo_a, alternate_solo_a",,\n'
-        b"Unmapped,,No total score.,\n",
-        modality="Clinical",
+        parse_cdm(
+            b"Feature,Study A,Study B,Study C\n"
+            b'Age,"age_a, alternate_age_a",age_b,\n'
+            b"Age alias,age_a,age_b,\n"
+            b"Score,,score_b,score_c\n"
+            b'Solo,"solo_a, alternate_solo_a",,\n'
+            b"Unmapped,,No total score.,\n",
+            modality="Clinical",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
 
-    await repository.import_cdm(b"Feature,Study A,Study B,Study C\nAge,other_a,,other_c\n", modality="Demographics")
-    await repository.import_cdm(b'Feature,Study A\nSingle,"single_a, alternate_single_a"\n', modality="Single cohort")
+    await repository.import_cdm(
+        parse_cdm(
+            b"Feature,Study A,Study B,Study C\nAge,other_a,,other_c\n",
+            modality="Demographics",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
+    )
+    await repository.import_cdm(
+        parse_cdm(
+            b'Feature,Study A\nSingle,"single_a, alternate_single_a"\n',
+            modality="Single cohort",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
+    )
     await db_session.commit()
 
 

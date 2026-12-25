@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.parsers.cohorts import parse_metadata
 
 METADATA_COLUMNS: tuple[str, ...] = (
     "cohort",
@@ -60,7 +61,7 @@ async def test_import_metadata_persists_all_fields(repository: CohortRepository,
         }
     )
 
-    await repository.import_metadata(contents)
+    await repository.import_metadata(parse_metadata(contents))
 
     await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
@@ -86,10 +87,12 @@ async def test_import_metadata_persists_all_fields(repository: CohortRepository,
 
 async def test_cohort_retrieval_returns_sorted_names_and_identifiers(repository: CohortRepository) -> None:
     await repository.import_metadata(
-        make_metadata_csv(
-            {"cohort": "Study C", "color": "#111111"},
-            {"cohort": "Study A", "color": "#222222"},
-            {"cohort": "Study B", "color": "#333333"},
+        parse_metadata(
+            make_metadata_csv(
+                {"cohort": "Study C", "color": "#111111"},
+                {"cohort": "Study A", "color": "#222222"},
+                {"cohort": "Study B", "color": "#333333"},
+            )
         )
     )
 
@@ -102,7 +105,7 @@ async def test_cohort_retrieval_returns_sorted_names_and_identifiers(repository:
 
 
 async def test_import_metadata_accepts_missing_optional_fields(repository: CohortRepository) -> None:
-    await repository.import_metadata(make_metadata_csv({"cohort": "Study A", "color": "#123456"}))
+    await repository.import_metadata(parse_metadata(make_metadata_csv({"cohort": "Study A", "color": "#123456"})))
     cohorts = await repository.get_all()
 
     assert len(cohorts) == 1
@@ -125,9 +128,9 @@ async def test_import_metadata_accepts_missing_optional_fields(repository: Cohor
 async def test_import_metadata_ignores_existing_cohorts(repository: CohortRepository) -> None:
     original = make_metadata_csv({"cohort": "Study A", "participants": "100", "color": "#123456"})
     updated = make_metadata_csv({"cohort": "Study A", "participants": "200", "color": "#654321"})
-    await repository.import_metadata(original)
+    await repository.import_metadata(parse_metadata(original))
     original_id = (await repository.get_all())[0].id
-    await repository.import_metadata(updated)
+    await repository.import_metadata(parse_metadata(updated))
     cohorts = await repository.get_all()
 
     assert len(cohorts) == 1
@@ -138,9 +141,11 @@ async def test_import_metadata_ignores_existing_cohorts(repository: CohortReposi
 
 async def test_import_metadata_ignores_duplicate_rows(repository: CohortRepository) -> None:
     await repository.import_metadata(
-        make_metadata_csv(
-            {"cohort": "Study A", "participants": "100", "color": "#123456"},
-            {"cohort": "Study A", "participants": "200", "color": "#654321"},
+        parse_metadata(
+            make_metadata_csv(
+                {"cohort": "Study A", "participants": "100", "color": "#123456"},
+                {"cohort": "Study A", "participants": "200", "color": "#654321"},
+            )
         )
     )
 
@@ -152,7 +157,7 @@ async def test_import_metadata_ignores_duplicate_rows(repository: CohortReposito
 
 
 async def test_import_metadata_handles_header_only_csv(repository: CohortRepository) -> None:
-    await repository.import_metadata(make_metadata_csv())
+    await repository.import_metadata(parse_metadata(make_metadata_csv()))
 
     assert await repository.get_all() == []
 
@@ -165,7 +170,7 @@ async def test_import_metadata_rejects_invalid_csv(
     repository: CohortRepository, contents: bytes, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        await repository.import_metadata(contents)
+        await repository.import_metadata(parse_metadata(contents))
 
     assert await repository.get_all() == []
 
@@ -190,7 +195,7 @@ async def test_import_metadata_rejects_invalid_rows_atomically(
     contents = make_metadata_csv(valid_row, invalid_row)
 
     with pytest.raises(ValueError, match=rf"CSV row 3: {field}"):
-        await repository.import_metadata(contents)
+        await repository.import_metadata(parse_metadata(contents))
 
     assert await repository.get_all() == []
 
@@ -231,12 +236,12 @@ async def test_import_metadata_rolls_back_database_errors(
     )
 
     with pytest.raises(DataError):
-        await repository.import_metadata(contents)
+        await repository.import_metadata(parse_metadata(contents))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_all() == []
 
-    await repository.import_metadata(make_metadata_csv({"cohort": "Study C", "color": "#abcdef"}))
+    await repository.import_metadata(parse_metadata(make_metadata_csv({"cohort": "Study C", "color": "#abcdef"})))
 
     assert await repository.get_names() == ["Study C"]
