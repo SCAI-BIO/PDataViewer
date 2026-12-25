@@ -17,6 +17,7 @@ from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
 from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
 from pdataviewer.database.repositories.race import RaceRepository
+from pdataviewer.parsers.cohort_race import parse_counts
 
 METADATA_CSV = (
     b"cohort,participants,healthyControls,prodromalPatients,pdPatients,"
@@ -76,9 +77,9 @@ async def test_background_import_supports_all_upload_types(
 
     async with AsyncSession(db_engine) as session:
         cohorts = CohortRepository(session)
-        concepts = ConceptRepository(session=session, cohort_repository=cohorts)
-        biomarkers = BiomarkerRepository(session=session, cohort_repository=cohorts)
-        longitudinal = LongitudinalRepository(session=session, cohort_repository=cohorts)
+        concepts = ConceptRepository(session)
+        biomarkers = BiomarkerRepository(session)
+        longitudinal = LongitudinalRepository(session)
         cohort_race = CohortRaceRepository(session)
 
         assert await cohorts.get_names() == ["Study A"]
@@ -127,7 +128,7 @@ async def test_background_import_processes_zip_archive(
         await import_tasks.process_import_background(prepared)
 
     async with AsyncSession(db_engine) as session:
-        repository = BiomarkerRepository(session=session, cohort_repository=CohortRepository(session))
+        repository = BiomarkerRepository(session)
 
         assert await repository.get_variables() == ["Age", "Score"]
         assert await repository.get_measurement_values("Age", "Study A") == [60.0, 70.0]
@@ -142,7 +143,7 @@ async def test_background_import_rolls_back_failed_import(
     await seed_cohort(db_engine)
 
     async with AsyncSession(db_engine) as session:
-        await CohortRaceRepository(session).import_counts(RACE_CSV)
+        await CohortRaceRepository(session).import_counts(parse_counts(RACE_CSV))
         await session.commit()
 
     contents = (
@@ -250,7 +251,7 @@ async def test_failed_zip_discards_earlier_writes(
     async with AsyncSession(db_engine) as session:
         cohorts = CohortRepository(session)
         assert await cohorts.get_names() == ["Study A"]
-        assert await ConceptRepository(session, cohorts).get_variable_names() == []
+        assert await ConceptRepository(session).get_variable_names() == []
         assert await RaceRepository(session).get_all() == []
 
 
@@ -266,9 +267,8 @@ async def test_failed_measurement_zip_preserves_completed_variables(
 
     assert "Import source: 'data.zip::Broken.csv'" in caplog.text
     async with AsyncSession(db_engine) as session:
-        cohorts = CohortRepository(session)
         repository = BiomarkerRepository if upload_type == UploadType.BIOMARKERS else LongitudinalRepository
-        assert await repository(session, cohorts).get_variables() == ["Age"]
+        assert await repository(session).get_variables() == ["Age"]
 
 
 async def test_cdm_zip_commits_all_modalities_together(db_engine: AsyncEngine) -> None:
@@ -282,5 +282,5 @@ async def test_cdm_zip_commits_all_modalities_together(db_engine: AsyncEngine) -
         committed.assert_called_once()
 
     async with AsyncSession(db_engine) as verification:
-        concepts = ConceptRepository(verification, CohortRepository(verification))
+        concepts = ConceptRepository(verification)
         assert await concepts.get_modalities() == ["Clinical", "Demographics"]

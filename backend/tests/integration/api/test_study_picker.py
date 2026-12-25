@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
+from pdataviewer.parsers.concepts import parse_cdm
 
 VARIABLES_ENDPOINT = "/study-picker/variables"
 RANK_ENDPOINT = "/study-picker/rank"
@@ -25,20 +26,29 @@ async def seeded_cdm(db_session: AsyncSession) -> None:
 
     await db_session.commit()
 
-    repository = ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    repository = ConceptRepository(db_session)
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_cdm(
-        b"Feature,Study A,Study B,Study C,Study D\n"
-        b'Age,"age_a, alternate_age_a",age_b,age_c,\n'
-        b"Score,,score_b,score_c,\n"
-        b"MoCA,moca_a,moca_b,,\n"
-        b"Unmapped,,No total score.,,\n",
-        modality="Clinical",
+        parse_cdm(
+            b"Feature,Study A,Study B,Study C,Study D\n"
+            b'Age,"age_a, alternate_age_a",age_b,age_c,\n'
+            b"Score,,score_b,score_c,\n"
+            b"MoCA,moca_a,moca_b,,\n"
+            b"Unmapped,,No total score.,,\n",
+            modality="Clinical",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
 
     await repository.import_cdm(
-        b"Feature,Study A,Study B,Study C,Study D\nParticipant ID,id_a,id_b,id_c,id_d\nAge,age_a,age_b,,\n",
-        modality="Demographics",
+        parse_cdm(
+            b"Feature,Study A,Study B,Study C,Study D\nParticipant ID,id_a,id_b,id_c,id_d\nAge,age_a,age_b,,\n",
+            modality="Demographics",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
     await db_session.commit()
 
@@ -94,9 +104,15 @@ async def test_rank_cohorts_preserves_commas_in_missing_variable_names(
     db_session.add_all([Cohort(name="OPDC", color="#111111"), Cohort(name="PPMI", color="#222222")])
     await db_session.commit()
     variable = "MDS-UPDRS - Get Out of Bed, Car, or Deep Chair"
-    repository = ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    repository = ConceptRepository(db_session)
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_cdm(
-        f'Feature,OPDC,PPMI\nAge,age,age\n"{variable}",,visit_item\n'.encode(), modality="Clinical"
+        parse_cdm(
+            f'Feature,OPDC,PPMI\nAge,age,age\n"{variable}",,visit_item\n'.encode(),
+            modality="Clinical",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
     await db_session.commit()
 

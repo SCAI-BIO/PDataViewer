@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from pdataviewer.database.models import Cohort, LongitudinalMeasurement
 from pdataviewer.database.repositories.cohorts import CohortRepository
-from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
-from pdataviewer.database.typeddicts import LongitudinalMeasurementRecord
+from pdataviewer.database.repositories.longitudinal import LongitudinalMeasurementRecord, LongitudinalRepository
+from pdataviewer.parsers.longitudinal import parse_longitudinal
 
 CSV_HEADER = b"months,cohort,patientCount,totalPatientCount\n"
 
@@ -31,7 +31,7 @@ async def repository(db_session: AsyncSession) -> LongitudinalRepository:
     )
 
     await db_session.commit()
-    return LongitudinalRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    return LongitudinalRepository(db_session)
 
 
 async def test_empty_database_returns_empty_results(repository: LongitudinalRepository) -> None:
@@ -46,13 +46,12 @@ async def test_import_measurements_persists_all_fields(
     repository: LongitudinalRepository, db_engine: AsyncEngine
 ) -> None:
     contents = CSV_HEADER + (b"0, Study A ,100,100\n6.5,Study A,90,100\n12,Study A,80,100\n0,Study B,50,60\n")
-    await repository.import_measurements(contents, " Age ")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_longitudinal(contents, " Age ", cohort_map=cohort_map))
 
     await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
-        verification_repository = LongitudinalRepository(
-            session=verification_session, cohort_repository=CohortRepository(verification_session)
-        )
+        verification_repository = LongitudinalRepository(verification_session)
 
         records = await verification_repository.get_all()
 
@@ -72,11 +71,16 @@ async def test_import_measurements_persists_all_fields(
 
 
 async def test_get_all_filters_by_variable_and_cohort(repository: LongitudinalRepository) -> None:
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_measurements(
-        CSV_HEADER + (b"0,Study A,80,100\n12,Study A,60,100\n0,Study C,40,50\n"), "Score"
+        parse_longitudinal(
+            CSV_HEADER + (b"0,Study A,80,100\n12,Study A,60,100\n0,Study C,40,50\n"), "Score", cohort_map=cohort_map
+        )
     )
     await repository.import_measurements(
-        CSV_HEADER + (b"0,Study A,100,100\n12,Study A,80,100\n0,Study B,50,60\n"), "Age"
+        parse_longitudinal(
+            CSV_HEADER + (b"0,Study A,100,100\n12,Study A,80,100\n0,Study B,50,60\n"), "Age", cohort_map=cohort_map
+        )
     )
 
     assert await repository.get_variables() == ["Age", "Score"]
@@ -115,7 +119,8 @@ async def test_get_all_filters_by_variable_and_cohort(repository: LongitudinalRe
 
 async def test_import_measurements_deduplicates_identical_rows(repository: LongitudinalRepository) -> None:
     contents = CSV_HEADER + (b"0,Study A,100,100\n0,Study A,100,100\n12,Study A,80,100\n12,Study A,80,100\n")
-    await repository.import_measurements(contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     assert measurement_rows(await repository.get_all()) == [
         ("Age", "Study A", 0.0, 100, 100),
@@ -126,10 +131,11 @@ async def test_import_measurements_deduplicates_identical_rows(repository: Longi
 async def test_import_measurements_ignores_existing_records(repository: LongitudinalRepository) -> None:
     original = CSV_HEADER + (b"0,Study A,100,100\n12,Study A,80,100\n")
     updated = CSV_HEADER + (b"0,Study A,90,100\n12,Study A,70,100\n24,Study A,60,100\n")
-    await repository.import_measurements(original, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_longitudinal(original, "Age", cohort_map=cohort_map))
     original_ids = {record["months"]: record["id"] for record in await repository.get_all()}
-    await repository.import_measurements(original, "Age")
-    await repository.import_measurements(updated, "Age")
+    await repository.import_measurements(parse_longitudinal(original, "Age", cohort_map=cohort_map))
+    await repository.import_measurements(parse_longitudinal(updated, "Age", cohort_map=cohort_map))
     records = await repository.get_all()
 
     assert measurement_rows(records) == [
@@ -150,8 +156,9 @@ async def test_import_measurements_rejects_conflicting_duplicates(
 ) -> None:
     contents = CSV_HEADER + b"0,Study A,100,100\n" + duplicate_row
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(ValueError, match="CSV row 3: conflicting duplicate measurement"):
-        await repository.import_measurements(contents, "Age")
+        await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
@@ -160,7 +167,8 @@ async def test_import_measurements_rejects_conflicting_duplicates(
 
 async def test_import_measurements_skips_unknown_cohorts(repository: LongitudinalRepository) -> None:
     contents = CSV_HEADER + (b"0,Study A,100,100\n0,Unknown Study,50,60\n12,Study A,80,100\n")
-    await repository.import_measurements(contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     assert measurement_rows(await repository.get_all()) == [
         ("Age", "Study A", 0.0, 100, 100),
@@ -170,7 +178,8 @@ async def test_import_measurements_skips_unknown_cohorts(repository: Longitudina
 
 @pytest.mark.parametrize("contents", [CSV_HEADER, CSV_HEADER + b"0,Unknown Study,50,60\n"])
 async def test_import_measurements_handles_empty_records(repository: LongitudinalRepository, contents: bytes) -> None:
-    await repository.import_measurements(contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     assert await repository.get_all() == []
     assert await repository.get_variables() == []
@@ -188,8 +197,9 @@ async def test_import_measurements_handles_empty_records(repository: Longitudina
 async def test_import_measurements_rejects_invalid_input(
     repository: LongitudinalRepository, contents: bytes, variable_name: str, message: str
 ) -> None:
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(ValueError, match=message):
-        await repository.import_measurements(contents, variable_name)
+        await repository.import_measurements(parse_longitudinal(contents, variable_name, cohort_map=cohort_map))
 
     assert await repository.get_all() == []
 
@@ -211,8 +221,9 @@ async def test_import_measurements_rejects_invalid_rows_atomically(
 ) -> None:
     contents = CSV_HEADER + b"0,Study A,100,100\n" + invalid_row
 
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(ValueError, match=rf"CSV row 3: {field}"):
-        await repository.import_measurements(contents, "Age")
+        await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
@@ -222,18 +233,23 @@ async def test_import_measurements_rejects_invalid_rows_atomically(
 async def test_import_measurements_rolls_back_database_errors(
     repository: LongitudinalRepository, db_session: AsyncSession
 ) -> None:
-    await repository.import_measurements(CSV_HEADER + b"0,Study A,100,100\n", "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(
+        parse_longitudinal(CSV_HEADER + b"0,Study A,100,100\n", "Age", cohort_map=cohort_map)
+    )
     await db_session.commit()
     contents = CSV_HEADER + (b"12,Study A,80,100\n24,Study A,60,2147483648\n")
 
     with pytest.raises(DataError):
-        await repository.import_measurements(contents, "Age")
+        await repository.import_measurements(parse_longitudinal(contents, "Age", cohort_map=cohort_map))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert measurement_rows(await repository.get_all()) == [("Age", "Study A", 0.0, 100, 100)]
 
-    await repository.import_measurements(CSV_HEADER + b"12,Study A,80,100\n", "Age")
+    await repository.import_measurements(
+        parse_longitudinal(CSV_HEADER + b"12,Study A,80,100\n", "Age", cohort_map=cohort_map)
+    )
 
     assert measurement_rows(await repository.get_all()) == [
         ("Age", "Study A", 0.0, 100, 100),

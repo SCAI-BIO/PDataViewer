@@ -21,6 +21,11 @@ from pdataviewer.database.repositories.cohort_race import CohortRaceRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
 from pdataviewer.database.repositories.longitudinal import LongitudinalRepository
+from pdataviewer.parsers.biomarkers import parse_biomarkers
+from pdataviewer.parsers.cohort_race import parse_counts
+from pdataviewer.parsers.cohorts import parse_metadata
+from pdataviewer.parsers.concepts import parse_cdm
+from pdataviewer.parsers.longitudinal import parse_longitudinal
 
 logger = logging.getLogger(__name__)
 ZIP_ENCRYPTED_FLAG = 0x1
@@ -176,22 +181,23 @@ class ImportService:
                     await import_member(prepared_import.upload_type, data, variable_name)
 
     async def _run_import(self, upload_type: UploadType, data: bytes, variable_name: str) -> None:
-        """Delegate one CSV import to its domain repository."""
+        """Parse one file and pass validated records to the appropriate repository."""
         match upload_type:
             case UploadType.METADATA:
-                await self.cohort_repository.import_metadata(data)
-
+                await self.cohort_repository.import_metadata(parse_metadata(data))
             case UploadType.CDM:
-                await self.concept_repository.import_cdm(data, modality=variable_name)
-
+                cohorts = await self.cohort_repository.get_name_to_id_map()
+                parsed = parse_cdm(data, variable_name, cohorts.keys())
+                await self.concept_repository.import_cdm(parsed, cohorts)
             case UploadType.LONGITUDINAL:
-                await self.longitudinal_repository.import_measurements(data, variable_name)
-
+                cohorts = await self.cohort_repository.get_name_to_id_map()
+                visits = parse_longitudinal(data, variable_name, cohorts)
+                await self.longitudinal_repository.import_measurements(visits)
             case UploadType.BIOMARKERS:
-                await self.biomarker_repository.import_measurements(data, variable_name)
-
+                cohorts = await self.cohort_repository.get_name_to_id_map()
+                measurements = parse_biomarkers(data, variable_name, cohorts)
+                await self.biomarker_repository.import_measurements(measurements)
             case UploadType.RACE:
-                await self.cohort_race_repository.import_counts(data)
-
+                await self.cohort_race_repository.import_counts(parse_counts(data))
             case _:
                 raise ValueError(f"Unsupported upload type: {upload_type!r}")

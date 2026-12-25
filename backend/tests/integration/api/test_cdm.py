@@ -7,26 +7,45 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.cohorts import CohortRepository
 from pdataviewer.database.repositories.concepts import ConceptRepository
+from pdataviewer.parsers.concepts import parse_cdm
 
 
 @pytest_asyncio.fixture
 async def repository(db_session: AsyncSession) -> ConceptRepository:
     db_session.add_all([Cohort(name="Study A", color="#111111"), Cohort(name="Study B", color="#222222")])
     await db_session.commit()
-    return ConceptRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    return ConceptRepository(db_session)
 
 
 @pytest_asyncio.fixture
 async def seeded_cdm(repository: ConceptRepository) -> None:
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_cdm(
-        b"Feature,Study A,Study B\nScore,score_a,score_b\nMoCA,moca_a,moca_b\nAge,age_a,age_b\n", modality="Clinical"
+        parse_cdm(
+            b"Feature,Study A,Study B\nScore,score_a,score_b\nMoCA,moca_a,moca_b\nAge,age_a,age_b\n",
+            modality="Clinical",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
 
     await repository.import_cdm(
-        b"Feature,Study A,Study B\nParticipant ID,id_a,id_b\nAge,age_a,age_b\n", modality="Demographics"
+        parse_cdm(
+            b"Feature,Study A,Study B\nParticipant ID,id_a,id_b\nAge,age_a,age_b\n",
+            modality="Demographics",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
     )
 
-    await repository.import_cdm(b"Feature,Study A,Study B\nUnmapped,,No total score.\n", modality="Unmapped modality")
+    await repository.import_cdm(
+        parse_cdm(
+            b"Feature,Study A,Study B\nUnmapped,,No total score.\n",
+            modality="Unmapped modality",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
+    )
     await repository.session.commit()
 
 
@@ -64,7 +83,10 @@ async def test_get_variables_excludes_cohort_specific_concepts(
     assert response.status_code == 200
     assert response.json() == []
 
-    await repository.import_cdm(b"Feature\nAge\n", modality="Demographics")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(b"Feature\nAge\n", modality="Demographics", cohort_names=cohort_map.keys()), cohort_map
+    )
     await db_session.commit()
     response = await client.get("/cdm/variables")
 
@@ -82,7 +104,15 @@ async def test_get_modalities_returns_unique_sorted_modalities(client: AsyncClie
 async def test_get_modalities_excludes_imports_without_mappings(
     client: AsyncClient, repository: ConceptRepository
 ) -> None:
-    await repository.import_cdm(b"Feature,Study A,Study B\nAge,,\nScore,No total score.,\n", modality="Clinical")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_cdm(
+        parse_cdm(
+            b"Feature,Study A,Study B\nAge,,\nScore,No total score.,\n",
+            modality="Clinical",
+            cohort_names=cohort_map.keys(),
+        ),
+        cohort_map,
+    )
     await repository.session.commit()
     variables_response = await client.get("/cdm/variables")
     modalities_response = await client.get("/cdm/modalities")

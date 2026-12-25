@@ -1,18 +1,38 @@
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import combinations
-from typing import NamedTuple
+from typing import NamedTuple, TypedDict
 
 from sqlalchemy import func, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from pdataviewer.database.import_utils import MISSING_TOTAL_SCORE, required_string
 from pdataviewer.database.models import Cohort, Concept, ConceptSource, Mapping
 from pdataviewer.database.repositories.base import BaseRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
-from pdataviewer.database.typeddicts import ChordDiagramData, ChordLink, ChordNode, CohortRanking
+from pdataviewer.import_utils import MISSING_TOTAL_SCORE, required_string
+
+
+class ChordNode(TypedDict):
+    name: str
+    group: str
+
+
+class ChordLink(TypedDict):
+    source: ChordNode
+    target: ChordNode
+
+
+class ChordDiagramData(TypedDict):
+    nodes: list[ChordNode]
+    links: list[ChordLink]
+
+
+class CohortRanking(TypedDict):
+    cohort: str
+    found: str
+    missing: list[str]
 
 
 class StudyVariable(NamedTuple):

@@ -20,9 +20,9 @@ def _create_import_service(session: AsyncSession) -> ImportService:
     return ImportService(
         session=session,
         cohort_repository=cohort_repository,
-        concept_repository=ConceptRepository(session=session, cohort_repository=cohort_repository),
-        longitudinal_repository=LongitudinalRepository(session=session, cohort_repository=cohort_repository),
-        biomarker_repository=BiomarkerRepository(session=session, cohort_repository=cohort_repository),
+        concept_repository=ConceptRepository(session),
+        longitudinal_repository=LongitudinalRepository(session),
+        biomarker_repository=BiomarkerRepository(session),
         cohort_race_repository=CohortRaceRepository(session=session),
     )
 

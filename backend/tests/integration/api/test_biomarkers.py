@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pdataviewer.database.models import Cohort
 from pdataviewer.database.repositories.biomarkers import BiomarkerRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.parsers.biomarkers import parse_biomarkers
 
 BIOMARKERS_ENDPOINT = "/biomarkers/"
 COHORTS_ENDPOINT = "/biomarkers/cohorts"
@@ -26,14 +27,20 @@ async def seeded_biomarkers(db_session: AsyncSession) -> None:
     )
 
     await db_session.commit()
-    repository = BiomarkerRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    repository = BiomarkerRepository(db_session)
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     await repository.import_measurements(
-        CSV_HEADER + (b"0,Study A,10,PD\n0,Study C,20.25,HC\n"), variable_name="Motor score"
+        parse_biomarkers(
+            CSV_HEADER + (b"0,Study A,10,PD\n0,Study C,20.25,HC\n"), variable_name="Motor score", cohort_map=cohort_map
+        )
     )
 
     await repository.import_measurements(
-        CSV_HEADER + (b"0,Study A,62.5,PD\n1,Study A,51,HC\n2,Study A,62.5,PD\n3,Study A,0,HC\n0,Study B,71,PD\n"),
-        variable_name="Age",
+        parse_biomarkers(
+            CSV_HEADER + (b"0,Study A,62.5,PD\n1,Study A,51,HC\n2,Study A,62.5,PD\n3,Study A,0,HC\n0,Study B,71,PD\n"),
+            variable_name="Age",
+            cohort_map=cohort_map,
+        )
     )
     await db_session.commit()
 

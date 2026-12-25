@@ -3,9 +3,9 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from pdataviewer.database.import_utils import required_string
 from pdataviewer.database.models import Race
 from pdataviewer.database.repositories.base import BaseRepository
+from pdataviewer.import_utils import required_string
 
 
 class RaceRepository(BaseRepository):

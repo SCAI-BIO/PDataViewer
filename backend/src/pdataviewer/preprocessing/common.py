@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from pdataviewer.database.import_utils import MISSING_TOTAL_SCORE
+from pdataviewer.import_utils import MISSING_TOTAL_SCORE
 
 BACKEND_DIRECTORY = Path(__file__).resolve().parents[3]
 DEFAULT_DATA_DIRECTORY = Path(os.getenv("PDATAVIEWER_DATA_DIRECTORY", BACKEND_DIRECTORY / "data"))

@@ -70,13 +70,15 @@ PDataViewer/
 │   │       ├── database/
 │   │       │   ├── models/
 │   │       │   ├── repositories/
-│   │       │   ├── administration.py
-│   │       │   ├── import_utils.py
-│   │       │   └── typeddicts.py
-│   │       └── preprocessing/
-│   │           ├── biomarkers.py
-│   │           ├── common.py
-│   │           └── longitudinal.py
+│   │       │   └── administration.py
+│   │       ├── parsers/
+│   │       ├── preprocessing/
+│   │       │   ├── biomarkers.py
+│   │       │   ├── common.py
+│   │       │   ├── longitudinal.py
+│   │       │   └── race.py
+│   │       ├── import_records.py
+│   │       └── import_utils.py
 │   ├── data/
 │   ├── Dockerfile
 │   ├── pyproject.toml
@@ -118,6 +120,8 @@ Database models and repositories are located under:
 ```text
 backend/src/pdataviewer/database/
 ```
+
+CSV parsers in `parsers/` validate input using `import_utils.py`. Parsers and repositories share record definitions in `records.py`. The import service coordinates both layers and manages transactions.
 
 The preprocessing package is an offline workflow used to generate biomarker and longitudinal import files. It is not part of the running API.
 

@@ -119,7 +119,7 @@ async def test_repository_dependencies_use_provided_session(
     assert isinstance(repository, expected_type)
     assert repository.session is db_session
 
-    if isinstance(repository, (AnalyticsRepository, LongitudinalRepository, ConceptRepository, BiomarkerRepository)):
+    if isinstance(repository, AnalyticsRepository):
         assert isinstance(repository.cohort_repository, CohortRepository)
         assert repository.cohort_repository.session is db_session
 
@@ -137,11 +137,7 @@ async def test_dependency_injection_reuses_session_within_request() -> None:
         observed_sessions.append(session)
 
         return {
-            "shared_session": (
-                cohorts.session is session
-                and concepts.session is session
-                and concepts.cohort_repository.session is session
-            ),
+            "shared_session": (cohorts.session is session and concepts.session is session),
             "empty_cohorts": await cohorts.get_names() == [],
         }
 

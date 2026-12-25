@@ -10,6 +10,7 @@ from pdataviewer.database.models import BiomarkerMeasurement, Cohort
 from pdataviewer.database.repositories import biomarkers
 from pdataviewer.database.repositories.biomarkers import BiomarkerRepository
 from pdataviewer.database.repositories.cohorts import CohortRepository
+from pdataviewer.parsers.biomarkers import parse_biomarkers
 
 CSV_HEADER = b"participantNumber,cohort,measurement,diagnosis\n"
 
@@ -25,7 +26,7 @@ async def repository(db_session: AsyncSession) -> BiomarkerRepository:
     )
 
     await db_session.commit()
-    return BiomarkerRepository(session=db_session, cohort_repository=CohortRepository(db_session))
+    return BiomarkerRepository(db_session)
 
 
 async def test_empty_database_returns_empty_results(repository: BiomarkerRepository) -> None:
@@ -40,7 +41,8 @@ async def test_import_measurements_persists_all_fields(
     repository: BiomarkerRepository, db_engine: AsyncEngine
 ) -> None:
     contents = CSV_HEADER + (b"0, Study A ,60.5, PD \n1,Study A,70,HC\n0,Study B,50,PD\n")
-    await repository.import_measurements(contents, " Age ")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(contents, " Age ", cohort_map=cohort_map))
 
     await repository.session.commit()
     async with AsyncSession(db_engine) as verification_session:
@@ -68,8 +70,9 @@ async def test_import_measurements_persists_all_fields(
 async def test_retrieval_filters_by_variable_cohort_and_diagnosis(repository: BiomarkerRepository) -> None:
     age_contents = CSV_HEADER + (b"0,Study B,50,HC\n0,Study A,70,PD\n1,Study A,60,HC\n2,Study A,70,PD\n")
     score_contents = CSV_HEADER + (b"0,Study A,10,PD\n0,Study C,20,HC\n")
-    await repository.import_measurements(score_contents, "Score")
-    await repository.import_measurements(age_contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(score_contents, "Score", cohort_map=cohort_map))
+    await repository.import_measurements(parse_biomarkers(age_contents, "Age", cohort_map=cohort_map))
 
     assert await repository.get_variables() == ["Age", "Score"]
     assert await repository.get_cohorts_for_variable("Age") == ["Study A", "Study B"]
@@ -92,11 +95,12 @@ async def test_import_measurements_ignores_duplicate_records(
 ) -> None:
     original = CSV_HEADER + (b"0,Study A,60,PD\n0,Study A,65,HC\n1,Study A,70,HC\n")
     updated = CSV_HEADER + (b"0,Study A,80,HC\n1,Study A,90,PD\n2,Study A,75,PD\n")
-    await repository.import_measurements(original, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(original, "Age", cohort_map=cohort_map))
 
     assert await repository.get_measurement_values("Age", "Study A") == [60.0, 70.0]
 
-    await repository.import_measurements(updated, "Age")
+    await repository.import_measurements(parse_biomarkers(updated, "Age", cohort_map=cohort_map))
 
     assert await repository.get_measurement_values("Age", "Study A") == [60.0, 70.0, 75.0]
 
@@ -123,8 +127,9 @@ async def test_import_measurements_skips_invalid_rows(
         b"5,Study A,0,HC\n"
     )
 
-    with caplog.at_level(logging.WARNING, logger=biomarkers.__name__):
-        await repository.import_measurements(contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    with caplog.at_level(logging.WARNING, logger="pdataviewer.parsers.biomarkers"):
+        await repository.import_measurements(parse_biomarkers(contents, "Age", cohort_map=cohort_map))
 
     assert await repository.get_measurement_values("Age", "Study A") == [60.0, 0.0]
     assert await repository.get_cohorts_for_variable("Age") == ["Study A"]
@@ -140,14 +145,16 @@ async def test_import_measurements_skips_invalid_rows(
 
 async def test_import_measurements_handles_all_invalid_rows(repository: BiomarkerRepository) -> None:
     contents = CSV_HEADER + (b"0,Unknown Study,60,PD\n1,Study A,invalid,PD\n2,Study B,70,\n")
-    await repository.import_measurements(contents, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(contents, "Age", cohort_map=cohort_map))
 
     assert await repository.get_variables() == []
     assert await repository.get_cohorts_for_variable("Age") == []
 
 
 async def test_import_measurements_handles_header_only_csv(repository: BiomarkerRepository) -> None:
-    await repository.import_measurements(CSV_HEADER, "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(CSV_HEADER, "Age", cohort_map=cohort_map))
 
     assert await repository.get_variables() == []
 
@@ -164,8 +171,9 @@ async def test_import_measurements_handles_header_only_csv(repository: Biomarker
 async def test_import_measurements_rejects_invalid_input(
     repository: BiomarkerRepository, contents: bytes, variable_name: str, message: str
 ) -> None:
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
     with pytest.raises(ValueError, match=message):
-        await repository.import_measurements(contents, variable_name)
+        await repository.import_measurements(parse_biomarkers(contents, variable_name, cohort_map=cohort_map))
 
     assert await repository.get_variables() == []
 
@@ -176,7 +184,8 @@ async def test_import_measurements_processes_batches(
 ) -> None:
     monkeypatch.setattr(biomarkers, "BIOMARKER_BATCH_SIZE", 2)
     contents = CSV_HEADER + b"".join(f"{index},Study A,{index + 10},PD\n".encode() for index in range(row_count))
-    await repository.import_measurements(contents, "Score")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(parse_biomarkers(contents, "Score", cohort_map=cohort_map))
 
     assert await repository.get_measurement_values("Score", "Study A") == [
         float(index + 10) for index in range(row_count)
@@ -187,18 +196,23 @@ async def test_import_measurements_rolls_back_all_batches_on_database_error(
     repository: BiomarkerRepository, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(biomarkers, "BIOMARKER_BATCH_SIZE", 2)
-    await repository.import_measurements(CSV_HEADER + b"0,Study A,60,PD\n", "Age")
+    cohort_map = await CohortRepository(repository.session).get_name_to_id_map()
+    await repository.import_measurements(
+        parse_biomarkers(CSV_HEADER + b"0,Study A,60,PD\n", "Age", cohort_map=cohort_map)
+    )
     await db_session.commit()
     contents = CSV_HEADER + (b"1,Study A,65,PD\n2,Study A,70,HC\n2147483648,Study A,75,PD\n")
 
     with pytest.raises(DataError):
-        await repository.import_measurements(contents, "Age")
+        await repository.import_measurements(parse_biomarkers(contents, "Age", cohort_map=cohort_map))
 
     await db_session.rollback()
     assert not db_session.in_transaction()
     assert await repository.get_measurement_values("Age", "Study A") == [60.0]
 
-    await repository.import_measurements(CSV_HEADER + b"1,Study A,65,PD\n", "Age")
+    await repository.import_measurements(
+        parse_biomarkers(CSV_HEADER + b"1,Study A,65,PD\n", "Age", cohort_map=cohort_map)
+    )
 
     assert await repository.get_measurement_values("Age", "Study A") == [60.0, 65.0]
 
