@@ -60,7 +60,7 @@ jobs:
         run: sed -i 's|^SF:src/|SF:frontend/src/|' coverage/lcov.info
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: frontend/coverage/lcov.info
@@ -71,7 +71,7 @@ jobs:
 
       - name: Upload Vitest results to Codecov
         if: ${{ !cancelled() && hashFiles('frontend/junit.xml') != '' }}
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           report_type: test_results
@@ -100,7 +100,7 @@ jobs:
 
       - name: Upload Playwright results to Codecov
         if: ${{ !cancelled() && hashFiles('frontend/test-results/junit.xml') != '' }}
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           report_type: test_results
